@@ -7,7 +7,8 @@ import path from 'node:path'
 import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { supportDir, sessionsDir, claudeConfig, codexConfig, platform } from './paths.mjs'
+import { supportDir, sessionsDir, platform } from './paths.mjs'
+import { connect, status, addCommand, commandAdded } from './connect.mjs'
 
 const KEY = /^[\w:-]{1,80}$/
 const NAME = /^[\w.-]{1,64}$/
@@ -51,28 +52,9 @@ export function createHost({ emit, reveal, copy, save, cliSource, runtime }) {
     else { fs.writeFileSync(shimPath, `#!/bin/sh\n${systemNode ? '' : 'ELECTRON_RUN_AS_NODE=1 '}exec "${node}" "${cliPath}" "$@"\n`); fs.chmodSync(shimPath, 0o755) }
   } catch (e) { console.error('cli install', e) }
 
-  function installMcp(app) {
-    try {
-      if (app === 'claude') {
-        let config = {}
-        try { config = JSON.parse(fs.readFileSync(claudeConfig, 'utf8')) } catch { }
-        if (fs.existsSync(claudeConfig)) fs.copyFileSync(claudeConfig, claudeConfig.replace(/\.json$/, `.backup-${Math.floor(Date.now() / 1000)}.json`))
-        config.mcpServers = { ...(config.mcpServers || {}), relay: { command: node, args: [cliPath, 'mcp'], ...(Object.keys(env).length ? { env } : {}) } }
-        fs.mkdirSync(path.dirname(claudeConfig), { recursive: true })
-        fs.writeFileSync(claudeConfig, JSON.stringify(config, null, 2))
-        emit('mcpInstalled', 'Added to Claude. Quit and reopen Claude to use it.')
-      } else if (app === 'codex') {
-        let text = ''
-        try { text = fs.readFileSync(codexConfig, 'utf8') } catch { }
-        if (text.includes('[mcp_servers.relay]')) return emit('mcpInstalled', 'Codex already has Relay.')
-        const q = s => JSON.stringify(s)   // TOML basic strings use the same escapes as JSON
-        text += (text === '' || text.endsWith('\n') ? '' : '\n') + `\n[mcp_servers.relay]\ncommand = ${q(node)}\nargs = [${q(cliPath)}, "mcp"]\n` + (Object.keys(env).length ? `env = { ELECTRON_RUN_AS_NODE = "1" }\n` : '')
-        fs.mkdirSync(path.dirname(codexConfig), { recursive: true })
-        fs.writeFileSync(codexConfig, text)
-        emit('mcpInstalled', 'Added to Codex. Restart Codex to use it.')
-      }
-    } catch (e) { emit('error', 'Couldn’t update the settings: ' + e.message) }
-  }
+  // AI apps start the small `relay` script on Linux, which each launch rewrites, and the program itself on Windows.
+  const aiServer = platform === 'win32' ? { command: node, args: [cliPath, 'mcp'], ...(Object.keys(env).length ? { env } : {}) } : { command: shimPath, args: ['mcp'] }
+  const aiInfo = () => emit('aiStatus', JSON.stringify({ apps: status(aiServer), command: commandAdded(), server: aiServer, shim: shimPath, platform }))
 
   // ---- session folder ----
   function makeFolder(rawTitle) {
@@ -140,8 +122,9 @@ Never edit the candidate's files.
       case 'reveal': { const dir = folder || feedbackDir; if (dir) reveal(dir); return }
       case 'copy': return copy(text)
       case 'save': { const o = json(text); return save(o.name || 'Relay.txt', o.text || '') }
-      case 'cliInfo': return emit('cliInfo', JSON.stringify({ node, cli: cliPath, shim: shimPath, env, platform }))
-      case 'installMcp': return installMcp(text)
+      case 'aiStatus': return aiInfo()
+      case 'aiConnect': emit('aiConnected', JSON.stringify(connect(text.split(' ').filter(Boolean), aiServer))); return aiInfo()
+      case 'aiCommand': try { emit('aiCommand', addCommand()) } catch (e) { emit('error', e.message) } return aiInfo()
       case 'folder': return makeFolder(text)
       case 'write': {
         const o = json(text)

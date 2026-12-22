@@ -5,17 +5,21 @@
 //   relay mcp                 run as an MCP server over stdio
 //   relay status | positions | sessions | types
 //   relay grade <session>     print a grading request for the session
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
+//   relay connect             add Relay to every AI app on this computer
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { supportDir } from './paths.mjs'
 import { TRACKS, track as getTrack, COMPETENCIES } from './ui/tracks.js'
 import { feedbackPrompt, parseFeedback } from './ui/brief.js'
 import { analyze } from './ui/analyze.js'
 import { setLocations, fixLocations, locationText } from './ui/locations.js'
+import { isoDay } from './ui/dates.js'
+import { connect, status as aiStatus, addCommand, commandAdded, server, shimPath } from './connect.mjs'
+import pkg from '../package.json'
 
 const DIR = supportDir
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 const mmss = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.round(s % 60)).padStart(2, '0')
-const todayISO = () => new Date().toISOString().slice(0, 10)
+const todayISO = () => isoDay()
 const PIPELINE_ORDER = ['applied', 'interviewing', 'offer']
 const STAGE_ALIAS = { saved: 'applied', 'recruiter screen': 'interviewing', 'technical screen': 'interviewing', onsite: 'interviewing', screen: 'interviewing', phone: 'interviewing', tech: 'interviewing', oa: 'interviewing', final: 'interviewing', withdrawn: 'rejected', closed: 'rejected' }
 const normStage = s => { const k = String(s || 'applied').toLowerCase().trim(); return STAGE_ALIAS[k] || (['applied', 'interviewing', 'offer', 'rejected'].includes(k) ? k : 'applied') }
@@ -26,7 +30,7 @@ function findPos(d, query) {
 }
 
 async function load() { try { return JSON.parse(await readFile(DIR + '/data.json', 'utf8')) } catch { return {} } }
-async function save(d) { await mkdir(DIR, { recursive: true }); await writeFile(DIR + '/data.json', JSON.stringify(d)) }
+async function save(d) { await mkdir(DIR, { recursive: true }); const f = `${DIR}/data.json`, tmp = `${f}.${process.pid}.tmp`; await writeFile(tmp, JSON.stringify(d)); await rename(tmp, f) }   // never half a file
 async function session(id) {
   const d = await load()
   const s = (d.sessions || []).find(x => x.id === id || x.id.startsWith(id)) || (id === 'latest' ? d.sessions?.[0] : null)
@@ -58,7 +62,7 @@ const TOOLS = {
   },
   relay_save_position: {
     description: 'Create or update a job position the user is interviewing for, with application tracking fields and interview rounds in order. Read the job posting and design realistic rounds (e.g. recruiter screen, coding, system design, behavioral) with a specific focus for each. Pass id to update.',
-    input: S({ id: str('Existing position id to update'), company: str('Company'), role: str('Role title'), jobDescription: str('Full job description text'), notes: str('Anything else: team, recruiter tips, format'), stage: str('applied, interviewing, offer or rejected'), url: str('Job posting URL'), location: str('City, or Remote. Several are fine: "New York, Seattle or Remote"'), locations: { type: 'array', items: { type: 'string' }, description: 'Every place this one application covers, favorite first, e.g. ["New York", "Austin, TX", "Remote"]. Use this instead of location when there is more than one.' }, comp: str('Compensation range'), appliedAt: str('Applied date YYYY-MM-DD'), nextDate: str('Next interview or deadline YYYY-MM-DD'), contact: str('Recruiter or hiring manager'), rounds: { type: 'array', items: roundSchema, description: 'Rounds in order. Replaces the existing list when given.' } }, ['company', 'role']),
+    input: S({ id: str('Existing position id to update'), company: str('Company'), role: str('Role title'), jobDescription: str('Full job description text'), notes: str('Anything else: team, recruiter tips, format'), stage: str('applied, interviewing, offer or rejected'), url: str('Job posting URL'), site: str('Company website, e.g. stripe.com. Finds the logo when the posting is on a job board'), location: str('City, or Remote. Several are fine: "New York, Seattle or Remote"'), locations: { type: 'array', items: { type: 'string' }, description: 'Every place this one application covers, favorite first, e.g. ["New York", "Austin, TX", "Remote"]. Use this instead of location when there is more than one.' }, comp: str('Compensation range'), appliedAt: str('Applied date YYYY-MM-DD'), nextDate: str('Next interview or deadline YYYY-MM-DD'), contact: str('Recruiter or hiring manager'), rounds: { type: 'array', items: roundSchema, description: 'Rounds in order. Replaces the existing list when given.' } }, ['company', 'role']),
     run: async a => {
       const d = await load(); d.positions ||= []
       let p = a.id && d.positions.find(x => x.id === a.id)
@@ -73,6 +77,7 @@ const TOOLS = {
         notes: a.notes ?? p.notes,
         stage: nextStage,
         url: a.url ?? p.url,
+        site: a.site ?? p.site,
         comp: a.comp ?? p.comp,
         appliedAt: a.appliedAt ?? p.appliedAt ?? (nextStage === 'applied' ? todayISO() : undefined),
         nextDate: a.nextDate ?? p.nextDate,
@@ -166,7 +171,7 @@ function mcp() {
       if (m.id === undefined) continue  // notifications
       const reply = result => send({ jsonrpc: '2.0', id: m.id, result }), error = (code, message) => send({ jsonrpc: '2.0', id: m.id, error: { code, message } })
       try {
-        if (m.method === 'initialize') reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'relay', version: '1.0.0' }, instructions: 'Relay is the user’s local mock-interview app. Use these tools to set up positions and interview rounds from job postings, fill in their profile and STAR stories, and read or grade their practice sessions. Call relay_overview first.' })
+        if (m.method === 'initialize') reply({ protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'relay', version: pkg.version }, instructions: 'Relay is the user’s local mock-interview app. Use these tools to set up positions and interview rounds from job postings, fill in their profile and STAR stories, and read or grade their practice sessions. Call relay_overview first.' })
         else if (m.method === 'tools/list') reply({ tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: t.input })) })
         else if (m.method === 'tools/call') {
           const t = TOOLS[m.params?.name]; if (!t) return error(-32602, 'Unknown tool')
@@ -223,7 +228,21 @@ const cli = {
   async types() { for (const t of TRACKS) console.log(`${t.id.padEnd(12)} ${t.name} (${t.minutes} min)`) },
   async grade() { print(await TOOLS.relay_grading_request.run({ id: args[0] || 'latest' })) },
   async feedback() { let s = ''; for await (const c of process.stdin) s += c; print(await TOOLS.relay_save_feedback.run({ id: args[0] || 'latest', feedback: parseFeedback(s) })) },
+  async connect() {
+    const { pos, flags } = parseFlags(args)
+    if (flags.status) { const apps = aiStatus(); if (flags.json) return print(JSON.stringify({ apps, command: commandAdded(), server: server(), shim: shimPath })); for (const a of apps) console.log(`  ${a.connected === 'yes' ? '✓' : a.connected === 'old' ? '!' : '·'} ${a.name.padEnd(26)} ${a.connected === 'yes' ? 'connected' : a.connected === 'old' ? 'needs an update: relay connect ' + a.id : a.found ? 'relay connect ' + a.id : 'not on this computer'}`); return }
+    const done = connect(pos)
+    if (flags.json) return print(JSON.stringify(done))
+    if (!done.length) return console.log('No AI apps found. Install Claude, ChatGPT or Gemini, then run this again.')
+    for (const r of done) console.log(`${r.ok ? '✓' : '✗'} ${r.name}: ${r.message}`)
+    if (done.some(r => r.ok)) console.log('\nThen try: “Add this job to Relay and set up my interviews: …”')
+    else process.exitCode = 1
+  },
+  async 'install-command'() { print(addCommand()) },
+  async version() { print(pkg.version) },
   async help() { console.log(`relay — Relay job tracker & mock interviews from the command line
+  relay connect [app]                   add Relay to your AI apps (claude, claude-code, codex, antigravity, gemini)
+  relay connect --status                see which ones have it
   relay status                          profile, positions, counts
   relay track                           application pipeline summary
   relay apply <company> <role> [flags]  log a new job application
@@ -235,4 +254,4 @@ const cli = {
   relay feedback [id]                   read graded JSON on stdin and save it
   relay mcp                             run as an MCP server (stdio)`) },
 }
-;Promise.resolve().then(() => (cli[cmd] || cli.help)()).catch(e => { console.error(e.message); process.exit(1) })
+;Promise.resolve().then(() => (cli[cmd] || (['-v', '--version'].includes(cmd) ? cli.version : cli.help))()).catch(e => { console.error(e.message); process.exit(1) })

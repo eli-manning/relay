@@ -141,6 +141,11 @@ function usualRounds(role = '') {
 }
 
 const suggested = role => usualRounds(role).map(([t, title]) => ({ id: uid(), track: t, title, minutes: getTrack(t).minutes, focus: '', sessions: [] }))
+/** Adds a job with the usual rounds for its role. */
+export function newJob(j) {
+  const p = { id: uid(), created: Date.now(), updatedAt: Date.now(), job: '', notes: '', url: '', comp: '', appliedAt: isoDay(), nextDate: '', contact: '', stage: 'applied', ...j }
+  p.rounds = suggested(p.role); p.history = [{ at: Date.now(), stage: p.stage }]; setLocations(p, ''); data.positions.unshift(p); saveData(); return p
+}
 /** Add a job, or change its details. A new one gets the usual rounds for its role; they are edited on its own page. */
 function editPosition(p, redraw, stage = 'applied') {
   const isNew = !p, was = normalizeStage(p?.stage || stage)
@@ -202,33 +207,3 @@ export function recordPractice(positionId, roundId, sessionId) {
   const r = positionOf(positionId)?.rounds.find(x => x.id === roundId)
   if (r) { (r.sessions ||= []).push(sessionId); saveData() }
 }
-
-// ───────────── Connect your AI (Settings) ─────────────
-const AI_APPS = [
-  ['Claude', 'In the Claude app and Claude Code', ['claude']],
-  ['ChatGPT', 'Through Codex, OpenAI’s app for working on your computer', ['codex']],
-  ['Gemini', 'Through Antigravity and the Gemini command line', ['antigravity', 'gemini']],
-]
-export function connectAI() {
-  const box = h('div', h('p.muted', 'Checking…'))
-  const show = info => {
-    const env = info.env && Object.keys(info.env).length ? info.env : null
-    const server = { command: info.node, args: [info.cli, 'mcp'], ...(env ? { env } : {}) }
-    const claudeDesktop = JSON.stringify({ mcpServers: { relay: server } }, null, 2)
-    const claudeCode = `claude mcp add relay ${env ? '-e ELECTRON_RUN_AS_NODE=1 ' : ''}-- ${JSON.stringify(info.node)} ${JSON.stringify(info.cli)} mcp`
-    const codex = `[mcp_servers.relay]\ncommand = ${JSON.stringify(info.node)}\nargs = [${JSON.stringify(info.cli)}, "mcp"]` + (env ? '\nenv = { ELECTRON_RUN_AS_NODE = "1" }' : '')
-    const cliHelp = info.platform === 'win32' ? `& ${JSON.stringify(info.shim)} track\n& ${JSON.stringify(info.shim)} apply "Stripe" "New Grad SWE" --location "SF"\n& ${JSON.stringify(info.shim)} advance "Stripe" "recruiter screen"` : `${JSON.stringify(info.shim)} track\n${JSON.stringify(info.shim)} apply "Stripe" "New Grad SWE" --location "SF"\n${JSON.stringify(info.shim)} advance "Stripe" "recruiter screen"`
-    const row = (title, text) => h('div.connectrow', h('div', h('b', title), h('pre.snip', text)), h('button', { onclick: () => copyText(text).then(() => toast('Copied')) }, 'Copy'))
-    box.replaceChildren(...[
-      h('p.aiintro', 'Connect the AI you already pay for. It can then add jobs from a posting, set up each round, fill in your stories and grade your interviews.'),
-      h('div.aiapps', AI_APPS.map(([name, via, ids]) => h('div.aiapp', h('div', h('b', name), h('small', via)),
-        isNative ? h('button', { onclick: () => ids.forEach(id => mac('installMcp', id)) }, 'Connect') : null))),
-      h('p.small.muted', 'Restart the app after connecting, then try: “Add this job to Relay and set up my interviews: …”'),
-      h('details.more', h('summary', 'Set it up by hand', icon('chevron-right', 15)),
-        row('Claude desktop app', claudeDesktop), row('Claude Code', claudeCode), row('Codex', codex), row('Antigravity (~/.gemini/config/mcp_config.json) and the Gemini command line (~/.gemini/settings.json)', claudeDesktop), row('Terminal', cliHelp))].filter(Boolean))
-  }
-  if (isNative) { const off = bus.on('native:cliInfo', t => { off(); show(JSON.parse(t)) }); mac('cliInfo') }
-  else show({ node: 'node', cli: '/path/to/Relay/web/relay-cli.mjs', shim: 'relay' })
-  return box
-}
-bus.on('native:mcpInstalled', t => toast(t))
