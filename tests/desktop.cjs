@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..')
 ;(async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-desktop-'))
   const env = { ...process.env, RELAY_DATA: path.join(tmp, 'data'), RELAY_SESSIONS: path.join(tmp, 'sessions'), CODEX_HOME: path.join(tmp, 'codex'), RELAY_PAD_PORT: '47813', RELAY_HIDDEN: '1', RELAY_TEST_MIC: path.join(__dirname, 'speech.wav'),
-    RELAY_VOICE_URL: 'data:text/html,<title>voice</title><audio src="{base}/test-voice.wav" autoplay></audio>' }
+    RELAY_VOICE_URL: 'data:text/html,<title>voice</title><audio src="{base}/test-voice.wav" autoplay loop></audio>' }
   fs.copyFileSync(path.join(__dirname, 'interviewer.wav'), path.join(root, 'web', 'test-voice.wav'))
   // Reuse an already downloaded speech model instead of fetching it again.
   const models = process.env.RELAY_MODELS || path.join(require('./paths.cjs').support, 'models')
@@ -47,7 +47,7 @@ const root = path.join(__dirname, '..')
     await p.click('#startBtn'); await p.click('#transBtn')
     let caps = ''
     for (let i = 0; i < 150 && !(/public API|take a minute/i.test(caps) && /clarifying/i.test(caps)); i++) { await p.waitForTimeout(1000); caps = await p.evaluate(() => (window.__relayCaps ||= new Set(), [...document.querySelectorAll('#captions *')].forEach(e => e.textContent && window.__relayCaps.add(e.textContent)), [...window.__relayCaps].join(' | '))) }
-    result.captions = caps.slice(0, 400)
+    result.captions = caps
     await p.waitForFunction(() => /can read and write/.test(document.querySelector('#filesState').textContent), null, { timeout: 8000 })
     await p.click('[data-tab=board]').catch(() => { }); await p.waitForTimeout(2500)
     result.files = fs.readdirSync(dir).sort().join(' ')
