@@ -132,7 +132,7 @@ function render() {
     onStatus: faceStatus,
     onSpeaking: on => { R.convo.voice(on); if (on) R.lastSpeech = Date.now() },
     onFrame: f => { if (R?.pads) R.sync.face(f) },
-    onLook: () => toast('The 3D interviewer could not load. Voice is still available.', 'warn'),
+    onLook: () => toast('This computer can’t show the interviewer in 3D, so you’ll see a picture. The voice works the same.', 'warn'),
   })
   R.face.setPerson(setup.person); window.__relayFace = R.face
   R.offNative = bus.on('native', ({ op, text }) => nativeEvent(op, text))

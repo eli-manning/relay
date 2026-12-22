@@ -3,6 +3,8 @@
 import { HeadAudioExtractor } from './avatarz/src/extract/headaudio'
 import { createFrame } from './avatarz/src/types'
 import { PEOPLE, personId, portraitURL } from './people.js'
+import { graphicsCard } from './gpu.js'
+
 export { PEOPLE }
 const blank = createFrame()
 export class Face {
@@ -31,6 +33,7 @@ export class Face {
     if (!this.shown) stage.classList.add('loading')
     else this.slow = setTimeout(() => stage.classList.add('loading'), 140)   // only when a switch is not instant
     try {
+      if (!graphicsCard()) throw Error('no graphics card, so the picture stays')
       const rig = await (this.made ||= (async () => {
         const { Interviewer } = await import('./cast/rig.js')
         const canvas = document.createElement('canvas'); canvas.className = 'facecanvas'
@@ -51,7 +54,7 @@ export class Face {
     }
   }
   /** Ready the other people in the background so picking one is instant. */
-  preload(ids) { import('./cast/rig.js').then(({ preload }) => preload(ids)) }
+  preload(ids) { if (graphicsCard()) import('./cast/rig.js').then(({ preload }) => preload(ids)) }
   dropRigs() { clearTimeout(this.slow); this.rig?.dispose?.(); this.rig = null; this.made = null; this.shown = false }
 
   async startContext() {

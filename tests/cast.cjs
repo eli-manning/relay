@@ -1,5 +1,7 @@
 const { chromium } = require('playwright-core'), exe = require('./paths.cjs').chromium
 const assert = require('node:assert/strict')
+// Without a graphics card everyone is a still picture instead.
+const soft = process.platform !== 'darwin' || !!process.env.SOFT_GL
 ;(async () => {
   const browser = await chromium.launch({ executablePath: exe, args: [...require('./paths.cjs').gl] })
   try {
@@ -19,7 +21,7 @@ const assert = require('node:assert/strict')
     assert.equal(await p.locator('.person').count(), 5)
     for (const id of ['owen', 'ada', 'taro', 'alex', 'lena', 'owen']) {
       await p.click('.person[aria-label="' + id[0].toUpperCase() + id.slice(1) + '"]')
-      await p.waitForSelector('canvas[data-person=' + id + ']')
+      await p.waitForSelector(soft ? '.failed[data-person=' + id + ']' : 'canvas[data-person=' + id + ']')
       console.log(id, await p.locator('#castVoice').textContent())
       await p.waitForTimeout(600)
       if (process.argv[2]) await p.screenshot({ path: process.argv[2] + '/setup-' + id + '.png' })
@@ -36,7 +38,7 @@ const assert = require('node:assert/strict')
     await p.click('[data-provider=chat]')
     assert.equal(await p.locator('#castVoice').textContent(), 'Cove')
     await p.click('[data-enter]')
-    await p.waitForSelector('#stage canvas[data-person=owen]')
+    await p.waitForSelector(soft ? '#stage.failed[data-person=owen]' : '#stage canvas[data-person=owen]')
     assert.match(await p.locator('#looknote').textContent(), /Cove/)
     assert.equal(errors.length, 0)
     console.log('Cast test passed')

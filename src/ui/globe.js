@@ -1,6 +1,7 @@
 // The jobs globe. A small shader lights a sphere: glossy water, raised matte land, a soft shadow off each coast and a
 // thin atmosphere. Company logos are ordinary buttons placed on top, so they stay sharp and clickable.
 // The land comes from two images drawn ahead of time (tools/globe/land.mjs), so nothing is computed on launch.
+import { graphicsCard } from '../gpu.js'
 import { geoCentroid, geoDistance, geoInterpolate, geoRotation } from 'd3-geo'
 import { h, $$, bus, companyLogo } from './core.js'
 import { normalizeStage, stageMeta, stageTag } from './stages.js'
@@ -51,8 +52,9 @@ const bitmap = async (url, width) => createImageBitmap(await (await fetch(url)).
 let earth = null
 const getEarth = () => earth ||= lit().catch(e => { console.warn('Globe is drawn flat:', e.message); return flat() }).catch(e => { earth = null; throw e })
 async function lit() {
-  const cv = h('canvas.globeball', { 'aria-hidden': 'true' }), gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: true })
-  if (!gl) throw Error('no graphics card to light it with')
+  if (!graphicsCard()) throw Error('no graphics card')
+  const cv = h('canvas.globeball', { 'aria-hidden': 'true' }), gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true })
+  if (!gl) throw Error('no WebGL 2')
   const max = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const maps = await Promise.all([bitmap('/land.png', max < 8192 ? 4096 : 0), bitmap('/land-soft.png')])
   const shader = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x) || 'shader'); return x }
