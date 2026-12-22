@@ -1,7 +1,7 @@
 {
   "name": "relay",
   "productName": "Relay",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Mock interviews with a lifelike interviewer, live coaching, a shared whiteboard and graded reviews.",
   "author": "Eli Manning",

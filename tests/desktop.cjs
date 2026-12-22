@@ -15,11 +15,12 @@ const root = path.join(__dirname, '..')
   // Reuse an already downloaded speech model instead of fetching it again.
   const models = process.env.RELAY_MODELS || path.join(require('./paths.cjs').support, 'models')
   fs.mkdirSync(env.RELAY_DATA, { recursive: true }); if (fs.existsSync(models)) fs.symlinkSync(models, path.join(env.RELAY_DATA, 'models'), 'junction')
-  const app = await electron.launch({ args: [root, ...(process.platform === 'linux' && process.env.CI ? ['--no-sandbox'] : []), ...(process.platform !== 'darwin' && process.env.CI ? require('./paths.cjs').gl : [])], env, timeout: 30000 })
+  const app = await electron.launch({ args: [root, ...(process.platform === 'linux' && process.env.CI ? ['--no-sandbox'] : [])], env, timeout: process.env.CI ? 120000 : 30000 })
   const result = {}, errors = []
   try {
     const p = await app.firstWindow()
-    p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept())
+    p.on('pageerror', e => process.env.CI && /creating WebGL context/.test(e.message) || errors.push(e.message))   // build machines have no graphics card
+    p.on('dialog', d => d.accept())
     if (process.env.DEBUG) p.on('console', m => console.log('console:', m.text().slice(0, 600)))
     await p.waitForSelector('[data-go=new]', { timeout: 20000 })
     result.host = await p.evaluate(() => !!window.relayHost)

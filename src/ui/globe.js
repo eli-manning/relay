@@ -51,8 +51,8 @@ const bitmap = async (url, width) => createImageBitmap(await (await fetch(url)).
 let earth = null
 const getEarth = () => earth ||= lit().catch(e => { console.warn('Globe is drawn flat:', e.message); return flat() }).catch(e => { earth = null; throw e })
 async function lit() {
-  const cv = h('canvas.globeball', { 'aria-hidden': 'true' }), gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true })
-  if (!gl) throw Error('no WebGL 2')
+  const cv = h('canvas.globeball', { 'aria-hidden': 'true' }), gl = cv.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: true })
+  if (!gl) throw Error('no graphics card to light it with')
   const max = gl.getParameter(gl.MAX_TEXTURE_SIZE)
   const maps = await Promise.all([bitmap('/land.png', max < 8192 ? 4096 : 0), bitmap('/land-soft.png')])
   const shader = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x) || 'shader'); return x }

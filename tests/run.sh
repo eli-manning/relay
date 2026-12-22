@@ -13,8 +13,8 @@ sleep 0.6
 out=$(mktemp -d); bad=0; pids=(); names=()
 # A test that hangs fails after four minutes instead of holding everything up.
 limit=(); for t in timeout gtimeout; do "$t" --version 2>/dev/null | grep -q coreutils && { limit=("$t" -k 5 240); break; }; done
-# Build machines are small, so they run three tests at a time.
-start() { local n=$1; shift; while [ -n "${CI:-}" ] && [ "$(jobs -rp | wc -l)" -ge 4 ]; do sleep 1; done; ${limit[@]+"${limit[@]}"} "$@" >"$out/$n.log" 2>&1 & pids+=($!); names+=("$n"); }
+# Build machines are small, so they run one test at a time.
+start() { local n=$1; shift; while [ -n "${CI:-}" ] && [ "$(jobs -rp | wc -l)" -ge 2 ]; do sleep 1; done; ${limit[@]+"${limit[@]}"} "$@" >"$out/$n.log" 2>&1 & pids+=($!); names+=("$n"); }
 finish() { for i in "${!pids[@]}"; do if wait "${pids[$i]}" && ! grep -qE 'FAIL|pageerror' "$out/${names[$i]}.log"; then echo "ok   ${names[$i]}: $(tail -1 "$out/${names[$i]}.log")"; else bad=1; echo "FAIL ${names[$i]}"; tail -8 "$out/${names[$i]}.log"; fi; done; pids=(); names=(); }
 start convo node tests/convo.mjs
 start mcp node tests/mcp.cjs
