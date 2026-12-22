@@ -19,6 +19,7 @@ finish() { for i in "${!pids[@]}"; do if wait "${pids[$i]}" && ! grep -qE 'FAIL|
 start convo node tests/convo.mjs
 start mcp node tests/mcp.cjs
 start connect node tests/connect.cjs
+start languages node tests/languages.cjs
 start review node tests/review.cjs "$out"
 start positions node tests/positions.cjs
 start transcribe node tests/transcribe.cjs

@@ -18,6 +18,20 @@ An interviewer talks with you using the voice mode of an app you already have: C
 
 Only download Relay from this page. After that it keeps itself up to date: new versions download in the background and install when you restart it. You can turn that off in **Settings → Updates**.
 
+## Coding interviews
+
+Choose **Coding language** during setup. Relay remembers your choice and gives the interviewer the language and solution filename. Switching languages in the room keeps a separate draft for each one. The shared folder keeps previous solution files. The current filename is in `language.txt`.
+
+| Where code runs | Languages |
+|---|---|
+| Built into Relay | Python, JavaScript, TypeScript (transpiled without type checking), Lua |
+| Mac with local tools | C, C++, Objective-C, Swift, Java, Kotlin, C#, F#, Go, Rust, Ruby, Bash, Perl |
+| Editor and interview feedback only | PHP, Dart, Scala, R, Julia, Haskell, Clojure, OCaml, Groovy |
+
+SQL interviews use their own SQLite database. **Run tests** checks the supplied `solve` function on Longest repeat-free stretch, Meeting rooms, Fewest hops and Balanced streaks. Leave the entry point to Relay for these exercises. For a free-form Java program use class `Main`.
+
+Run only code you trust. Local runs use macOS sandbox-exec with temporary files, no network access, and time and output limits. Bash supports built-ins without child processes. The Mac runner looks for Apple's Command Line Tools, Homebrew OpenJDK, Kotlin from Homebrew or IntelliJ IDEA or Android Studio, the standard .NET SDK, stable Rust from rustup or Homebrew, Go under /usr/local/go, ~/.local/opt/go or Homebrew, and the system Ruby, Bash and Perl. Relay does not install compilers. Run `node tests/local-code.mjs java cpp` to check specific tools or omit the names to check all.
+
 ## Let your AI help
 
 Claude, ChatGPT and Gemini can add jobs from a posting, set up the rounds, fill in your stories and grade your interviews. In Relay, open **Settings → Your AI apps** and press **Connect**, then restart that app and try:
