@@ -18,11 +18,13 @@ start() { local n=$1; shift; while [ -n "${CI:-}" ] && [ "$(jobs -rp | wc -l)" -
 finish() { for i in "${!pids[@]}"; do if wait "${pids[$i]}" && ! grep -qE 'FAIL|pageerror' "$out/${names[$i]}.log"; then echo "ok   ${names[$i]}: $(tail -1 "$out/${names[$i]}.log")"; else bad=1; echo "FAIL ${names[$i]}"; tail -20 "$out/${names[$i]}.log"; fi; done; pids=(); names=(); }
 start convo node tests/convo.mjs
 start mcp node tests/mcp.cjs
+start connect node tests/connect.cjs
 start review node tests/review.cjs "$out"
 start positions node tests/positions.cjs
 start transcribe node tests/transcribe.cjs
 start desktop node tests/desktop.cjs
 start usability node tests/usability.cjs
+start welcome node tests/welcome.cjs
 start home node tests/home.cjs
 start jobs node tests/jobs.cjs
 start places node tests/places.mjs
@@ -33,6 +35,7 @@ finish
 [ "$(uname)" = Darwin ] && start face-motion node tests/face-motion.cjs "$out"
 start cast node tests/cast.cjs "$out"
 finish
+[ "$(uname)" = Darwin ] && [ -d build/Relay.app ] && start mac-update tests/mac-update.sh
 start board-sync node tests/board-sync.cjs "$out"
 finish
 echo "screenshots in $out"; exit $bad

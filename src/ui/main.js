@@ -12,6 +12,8 @@ import { deck } from './deck.js'
 import { settings } from './settings.js'
 import { command, PAGES } from './command.js'
 import { openRoom, roomActive } from './room.js'
+import { welcome, tour, isNew } from './welcome.js'
+import { startUpdates, updateBadge } from './updates.js'
 
 // Five slanted bars, like a voice; the peak is yellow. The app icons are the same five lines (tools/icons.mjs).
 const BARS = ['M138 211 118 301', 'M211 168 172 343', 'M285 123 226 388', 'M335 183 303 328', 'M391 221 375 291']
@@ -19,7 +21,7 @@ const BRAND_MARK = `<svg viewBox="96 101 318 309" aria-hidden="true" fill="none"
 const nav = h('nav.side', { 'aria-label': 'Main' },
   h('button.brand', { onclick: () => go('home'), 'aria-label': 'Relay, home' }, h('span.brandmark', { html: BRAND_MARK }), h('b', 'Relay')),
   PAGES.map(([id, label]) => h('button.navbtn', { 'data-go': id, onclick: () => go(id) }, label)),
-  h('button.navbtn.find', { onclick: command }, 'Search', kbd(os === 'darwin' ? '⌘K' : 'Ctrl K')))
+  h('button.navbtn.find', { onclick: command }, 'Search', kbd(os === 'darwin' ? '⌘K' : 'Ctrl K')), updateBadge())
 
 /** Where we are. The trail lets Back return to the page you came from, at the same scroll position. */
 let here = 'home', hereArg
@@ -68,6 +70,7 @@ async function boot() {
   const pr = data.profile, owner = pr.targetDate && data.positions.find(x => x.company && x.company.toLowerCase() === (pr.target || '').toLowerCase())
   if (owner && !owner.nextDate) { owner.nextDate = pr.targetDate; saveData() }
   document.documentElement.classList.toggle('mac', isMac); document.body.prepend(nav)
-  show('home')
+  show('home'); startUpdates(); if (isNew()) welcome()
 }
+bus.on('tour', tour)
 boot()

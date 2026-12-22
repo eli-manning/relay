@@ -2,7 +2,7 @@
 const { chromium } = require('playwright-core'), os = require('os')
 const exe = require('./paths.cjs').chromium
 ;(async () => {
-  const b = await chromium.launch({ executablePath: exe }), p = await b.newPage({ viewport: { width: 1440, height: 1000 } }), errors = []
+  const b = await chromium.launch({ executablePath: exe }), p = await b.newPage({ viewport: { width: 1440, height: 1000 } }), errors = []; await require('./paths.cjs').returning(p)
   p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept())
   await p.goto('http://127.0.0.1:8742/'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(400)
   await p.click('[data-go=new]'); await p.click('[data-value=technical]'); await p.click('[data-track=coding]'); await p.click('[data-enter]'); await p.waitForTimeout(1500)

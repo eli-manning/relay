@@ -5,7 +5,7 @@ const exe = require('./paths.cjs').chromium
 const base = process.env.RELAY_URL || 'http://127.0.0.1:8742'
 ;(async () => {
   const b = await chromium.launch({ executablePath: exe, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + path.join(__dirname, 'speech.wav')] })
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['microphone'] }), p = await ctx.newPage(), errors = []
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['microphone'] }), p = await ctx.newPage(), errors = []; await require('./paths.cjs').returning(p)
   p.on('pageerror', e => errors.push(e.message)); if (process.env.DEBUG) { p.on('console', m => console.log('console:', m.text().slice(0, 300))); p.on('worker', w => w.on('console', m => console.log('worker:', m.text().slice(0, 300)))) }; p.on('dialog', d => d.accept())
   const fetched = new Set(); p.on('request', r => { const u = new URL(r.url()); if (/^\/(ort|models)\//.test(u.pathname)) fetched.add(u.pathname) })
   await p.goto(base + '/'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(400)

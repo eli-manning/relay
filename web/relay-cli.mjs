@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // src/cli.mjs
-import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
 
 // src/paths.mjs
 import os from "node:os";
@@ -786,11 +786,336 @@ function analyze(segments, seconds) {
   return { youTalk, themTalk, talkShare, youWords, wpm, fillers: fill, hedges: hedge, fillersPerMin: +perMin.toFixed(1), longestMonologue: longest, longestSilence: silence, silenceAt: at, questions, strip };
 }
 
+// src/ui/dates.js
+var isoDay = (d = /* @__PURE__ */ new Date()) => {
+  const x = new Date(d);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+};
+
+// src/connect.mjs
+import fs from "node:fs";
+import os3 from "node:os";
+import path2 from "node:path";
+import { spawnSync } from "node:child_process";
+var home2 = os3.homedir();
+var win2 = platform === "win32";
+var cliPath = path2.join(supportDir, "relay-cli.mjs");
+var shimPath = path2.join(supportDir, win2 ? "relay.cmd" : "relay");
+function server() {
+  if (!win2 && fs.existsSync(shimPath)) return { command: shimPath, args: ["mcp"] };
+  const script = fs.existsSync(cliPath) ? cliPath : path2.resolve(process.argv[1] || cliPath);
+  return { command: process.execPath, args: [script, "mcp"], ...process.versions.electron ? { env: { ELECTRON_RUN_AS_NODE: "1" } } : {} };
+}
+var PLACES = win2 ? [path2.join(process.env.APPDATA || "", "npm"), path2.join(home2, ".local", "bin")] : ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", path2.join(home2, ".local/bin"), path2.join(home2, ".claude/local"), path2.join(home2, ".npm-global/bin"), path2.join(home2, ".volta/bin"), path2.join(home2, ".bun/bin"), path2.join(home2, "bin")];
+function find(bin) {
+  for (const dir of [...(process.env.PATH || "").split(path2.delimiter), ...PLACES]) for (const ext of win2 ? [".exe", ".cmd"] : [""]) {
+    const file = dir && path2.join(dir, bin + ext);
+    try {
+      if (file && fs.statSync(file).isFile()) return file;
+    } catch {
+    }
+  }
+  return "";
+}
+var readJSON = (file) => {
+  let text;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    return {};
+  }
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw Error(`${file} isn\u2019t valid JSON, so Relay left it alone. Fix it or use \u201CSet it up by hand\u201D.`);
+  }
+};
+var backup = (file) => {
+  if (fs.existsSync(file)) fs.copyFileSync(file, file + ".before-relay");
+};
+var same = (a, b) => !!a && a.command === b.command && JSON.stringify(a.args || []) === JSON.stringify(b.args);
+var jsonApp = (name, file, found, again) => ({
+  name,
+  found,
+  entry: () => {
+    try {
+      return readJSON(file()).mcpServers?.relay;
+    } catch {
+      return null;
+    }
+  },
+  add(s) {
+    const f = file(), config = readJSON(f);
+    backup(f);
+    config.mcpServers = { ...config.mcpServers || {}, relay: s };
+    fs.mkdirSync(path2.dirname(f), { recursive: true });
+    fs.writeFileSync(f, JSON.stringify(config, null, 2));
+    return again;
+  }
+});
+var gemini = (...p) => () => path2.join(home2, ".gemini", ...p);
+var BLOCK = /^\[mcp_servers\.relay\][^\n]*\n(?:(?!\[)[^\n]*(?:\n|$))*/m;
+var APPS = {
+  claude: jsonApp("the Claude app", () => claudeConfig, () => fs.existsSync(path2.dirname(claudeConfig)), "Quit and reopen Claude to use it."),
+  "claude-code": {
+    name: "Claude Code",
+    found: () => !!find("claude"),
+    entry: () => {
+      try {
+        return readJSON(path2.join(process.env.CLAUDE_CONFIG_DIR || home2, ".claude.json")).mcpServers?.relay;
+      } catch {
+        return null;
+      }
+    },
+    add(s) {
+      const bin = find("claude"), run = (args2) => spawnSync(win2 ? `"${bin}"` : bin, win2 ? args2.map((a) => `"${a}"`) : args2, { encoding: "utf8", timeout: 2e4, shell: win2, windowsHide: true, env: { ...process.env, PATH: [process.env.PATH, ...PLACES, path2.dirname(process.execPath)].join(path2.delimiter) } });
+      run(["mcp", "remove", "-s", "user", "relay"]);
+      const r = run(["mcp", "add", "-s", "user", "relay", ...Object.entries(s.env || {}).flatMap(([k, v]) => ["-e", `${k}=${v}`]), "--", s.command, ...s.args]);
+      if (r.status !== 0) throw Error((r.stderr || r.stdout || r.error?.message || "Claude Code did not answer").trim().slice(0, 200));
+      return "Start a new session to use it.";
+    }
+  },
+  codex: {
+    name: "ChatGPT and Codex",
+    found: () => fs.existsSync(path2.dirname(codexConfig)) || !!find("codex"),
+    entry() {
+      let t;
+      try {
+        t = fs.readFileSync(codexConfig, "utf8").match(BLOCK)?.[0];
+      } catch {
+      }
+      if (!t) return null;
+      const get = (k) => {
+        try {
+          return JSON.parse(t.match(new RegExp(`^${k}\\s*=\\s*(.+)$`, "m"))[1]);
+        } catch {
+          return null;
+        }
+      };
+      return { command: get("command"), args: get("args") };
+    },
+    add(s) {
+      let t = "";
+      try {
+        t = fs.readFileSync(codexConfig, "utf8");
+      } catch {
+      }
+      backup(codexConfig);
+      const q = JSON.stringify;
+      const block = `[mcp_servers.relay]
+command = ${q(s.command)}
+args = [${s.args.map(q).join(", ")}]
+` + (s.env ? `env = { ${Object.entries(s.env).map(([k, v]) => `${k} = ${q(v)}`).join(", ")} }
+` : "");
+      t = BLOCK.test(t) ? t.replace(BLOCK, () => block + "\n") : t + (t && !t.endsWith("\n") ? "\n" : "") + (t ? "\n" : "") + block;
+      fs.mkdirSync(path2.dirname(codexConfig), { recursive: true });
+      fs.writeFileSync(codexConfig, t);
+      return "Quit and reopen it to use Relay.";
+    }
+  },
+  antigravity: jsonApp("Antigravity", gemini("config", "mcp_config.json"), () => fs.existsSync(gemini("config")()) || fs.existsSync(gemini("antigravity")()), "Quit and reopen Antigravity to use it."),
+  gemini: jsonApp("the Gemini command line", gemini("settings.json"), () => !!find("gemini") || fs.existsSync(gemini("settings.json")()), "Start a new Gemini session to use it.")
+};
+var appIds = Object.keys(APPS);
+function status(s = server()) {
+  return appIds.map((id) => {
+    const a = APPS[id], e = a.entry();
+    return { id, name: a.name, found: a.found(), connected: !e ? "no" : same(e, s) ? "yes" : "old" };
+  });
+}
+function connect(ids, s = server()) {
+  const list = ids?.length ? ids : appIds.filter((id) => APPS[id].found());
+  return list.map((id) => {
+    const a = APPS[id];
+    if (!a) return { id, name: id, ok: false, message: `Relay doesn\u2019t know \u201C${id}\u201D. Try: ${appIds.join(", ")}.` };
+    if (!a.found()) return { id, name: a.name, ok: false, missing: true, message: "Not on this computer." };
+    try {
+      return { id, name: a.name, ok: true, message: a.add(s) };
+    } catch (e) {
+      return { id, name: a.name, ok: false, message: e.message };
+    }
+  });
+}
+function addCommand() {
+  if (!fs.existsSync(shimPath)) throw Error("Open Relay once first.");
+  if (win2) {
+    const ps = `$d='${supportDir.replace(/'/g, "''")}'; $p=[Environment]::GetEnvironmentVariable('Path','User'); if (($p -split ';') -notcontains $d) { [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ';' + $d).TrimStart(';'), 'User') }`;
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { encoding: "utf8", timeout: 2e4, windowsHide: true });
+    if (r.status !== 0) throw Error((r.stderr || "Windows did not allow it").trim().slice(0, 200));
+    return "Open a new terminal and type: relay";
+  }
+  const local = path2.join(home2, ".local/bin"), dirs = ["/opt/homebrew/bin", "/usr/local/bin", local];
+  for (const dir of dirs) {
+    if (dir === local) fs.mkdirSync(local, { recursive: true });
+    const file = path2.join(dir, "relay");
+    try {
+      fs.accessSync(dir, fs.constants.W_OK);
+    } catch {
+      continue;
+    }
+    let there = "";
+    try {
+      there = fs.lstatSync(file).isSymbolicLink() ? fs.readlinkSync(file) : "other";
+    } catch {
+    }
+    if (there && there !== shimPath) throw Error(`${file} already exists and isn\u2019t Relay\u2019s, so it was left alone.`);
+    if (!there) fs.symlinkSync(shimPath, file);
+    return dir === local && !(process.env.PATH || "").split(":").includes(local) ? "Added to ~/.local/bin. If your terminal can\u2019t find relay, add that folder to your PATH." : "Open a terminal and type: relay";
+  }
+}
+function commandAdded() {
+  if (win2) return false;
+  return ["/opt/homebrew/bin", "/usr/local/bin", path2.join(home2, ".local/bin")].some((d) => {
+    try {
+      return fs.readlinkSync(path2.join(d, "relay")) === shimPath;
+    } catch {
+      return false;
+    }
+  });
+}
+
+// package.json
+var package_default = {
+  name: "relay",
+  productName: "Relay",
+  version: "1.3.0",
+  private: true,
+  description: "Mock interviews with a lifelike interviewer, live coaching, a shared whiteboard and graded reviews.",
+  author: "Eli Manning",
+  license: "MIT",
+  repository: "github:eli-manning/relay",
+  main: "desktop/main.cjs",
+  scripts: {
+    bundle: "./bundle.sh",
+    test: "tests/run.sh",
+    desktop: "./bundle.sh && electron .",
+    "dist:linux": "./bundle.sh && electron-builder --linux",
+    "dist:win": "./bundle.sh && electron-builder --win",
+    "build:mac": "./build.sh"
+  },
+  devDependencies: {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@huggingface/transformers": "^4.3.2",
+    codemirror: "^6.0.2",
+    "d3-geo": "^3.1.2",
+    draco3dgltf: "^1.5.9",
+    electron: "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
+    esbuild: "^0.28.2",
+    meshoptimizer: "^1.3.0",
+    "perfect-freehand": "^1.2.3",
+    "playwright-core": "1.48",
+    pyodide: "^0.27.7",
+    "qrcode-generator": "^2.0.4",
+    sharp: "^0.35.6",
+    "sql.js": "^1.17.0",
+    three: "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  build: {
+    appId: "com.elimanning.relay",
+    productName: "Relay",
+    publish: {
+      provider: "github",
+      owner: "eli-manning",
+      repo: "relay"
+    },
+    copyright: "Eli Manning",
+    directories: {
+      output: "build/desktop"
+    },
+    files: [
+      "desktop/main.cjs",
+      "desktop/preload.cjs",
+      "package.json"
+    ],
+    extraResources: [
+      {
+        from: "web",
+        to: "web",
+        filter: [
+          "**/*"
+        ]
+      }
+    ],
+    asar: true,
+    compression: "normal",
+    win: {
+      target: [
+        {
+          target: "nsis",
+          arch: [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      icon: "desktop/icon.png",
+      artifactName: "Relay-${version}-Windows-${arch}.${ext}"
+    },
+    nsis: {
+      oneClick: false,
+      perMachine: false,
+      allowToChangeInstallationDirectory: true,
+      shortcutName: "Relay",
+      deleteAppDataOnUninstall: false
+    },
+    linux: {
+      target: [
+        {
+          target: "AppImage",
+          arch: [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          target: "deb",
+          arch: [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      icon: "desktop/icon.png",
+      category: "Education",
+      synopsis: "Mock interview practice",
+      artifactName: "Relay-${version}-Linux-${arch}.${ext}",
+      executableName: "relay-interview",
+      maintainer: "Eli Manning"
+    },
+    deb: {
+      packageName: "relay-interview",
+      depends: [
+        "libgtk-3-0",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2 | libasound2t64"
+      ]
+    }
+  }
+};
+
 // src/cli.mjs
 var DIR = supportDir;
 var uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 var mmss = (s) => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.round(s % 60)).padStart(2, "0");
-var todayISO = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+var todayISO = () => isoDay();
 var PIPELINE_ORDER = ["applied", "interviewing", "offer"];
 var STAGE_ALIAS = { saved: "applied", "recruiter screen": "interviewing", "technical screen": "interviewing", onsite: "interviewing", screen: "interviewing", phone: "interviewing", tech: "interviewing", oa: "interviewing", final: "interviewing", withdrawn: "rejected", closed: "rejected" };
 var normStage = (s) => {
@@ -814,7 +1139,9 @@ async function load() {
 }
 async function save(d) {
   await mkdir(DIR, { recursive: true });
-  await writeFile(DIR + "/data.json", JSON.stringify(d));
+  const f = `${DIR}/data.json`, tmp = `${f}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(d));
+  await rename(tmp, f);
 }
 async function session(id) {
   const d = await load();
@@ -853,7 +1180,7 @@ var TOOLS = {
   },
   relay_save_position: {
     description: "Create or update a job position the user is interviewing for, with application tracking fields and interview rounds in order. Read the job posting and design realistic rounds (e.g. recruiter screen, coding, system design, behavioral) with a specific focus for each. Pass id to update.",
-    input: S({ id: str("Existing position id to update"), company: str("Company"), role: str("Role title"), jobDescription: str("Full job description text"), notes: str("Anything else: team, recruiter tips, format"), stage: str("applied, interviewing, offer or rejected"), url: str("Job posting URL"), location: str('City, or Remote. Several are fine: "New York, Seattle or Remote"'), locations: { type: "array", items: { type: "string" }, description: 'Every place this one application covers, favorite first, e.g. ["New York", "Austin, TX", "Remote"]. Use this instead of location when there is more than one.' }, comp: str("Compensation range"), appliedAt: str("Applied date YYYY-MM-DD"), nextDate: str("Next interview or deadline YYYY-MM-DD"), contact: str("Recruiter or hiring manager"), rounds: { type: "array", items: roundSchema, description: "Rounds in order. Replaces the existing list when given." } }, ["company", "role"]),
+    input: S({ id: str("Existing position id to update"), company: str("Company"), role: str("Role title"), jobDescription: str("Full job description text"), notes: str("Anything else: team, recruiter tips, format"), stage: str("applied, interviewing, offer or rejected"), url: str("Job posting URL"), site: str("Company website, e.g. stripe.com. Finds the logo when the posting is on a job board"), location: str('City, or Remote. Several are fine: "New York, Seattle or Remote"'), locations: { type: "array", items: { type: "string" }, description: 'Every place this one application covers, favorite first, e.g. ["New York", "Austin, TX", "Remote"]. Use this instead of location when there is more than one.' }, comp: str("Compensation range"), appliedAt: str("Applied date YYYY-MM-DD"), nextDate: str("Next interview or deadline YYYY-MM-DD"), contact: str("Recruiter or hiring manager"), rounds: { type: "array", items: roundSchema, description: "Rounds in order. Replaces the existing list when given." } }, ["company", "role"]),
     run: async (a) => {
       const d = await load();
       d.positions ||= [];
@@ -872,6 +1199,7 @@ var TOOLS = {
         notes: a.notes ?? p.notes,
         stage: nextStage,
         url: a.url ?? p.url,
+        site: a.site ?? p.site,
         comp: a.comp ?? p.comp,
         appliedAt: a.appliedAt ?? p.appliedAt ?? (nextStage === "applied" ? todayISO() : void 0),
         nextDate: a.nextDate ?? p.nextDate,
@@ -1013,7 +1341,7 @@ function mcp() {
       if (m.id === void 0) continue;
       const reply = (result2) => send({ jsonrpc: "2.0", id: m.id, result: result2 }), error = (code, message) => send({ jsonrpc: "2.0", id: m.id, error: { code, message } });
       try {
-        if (m.method === "initialize") reply({ protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "relay", version: "1.0.0" }, instructions: "Relay is the user\u2019s local mock-interview app. Use these tools to set up positions and interview rounds from job postings, fill in their profile and STAR stories, and read or grade their practice sessions. Call relay_overview first." });
+        if (m.method === "initialize") reply({ protocolVersion: m.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "relay", version: package_default.version }, instructions: "Relay is the user\u2019s local mock-interview app. Use these tools to set up positions and interview rounds from job postings, fill in their profile and STAR stories, and read or grade their practice sessions. Call relay_overview first." });
         else if (m.method === "tools/list") reply({ tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: t.input })) });
         else if (m.method === "tools/call") {
           const t = TOOLS[m.params?.name];
@@ -1098,8 +1426,31 @@ var cli = {
     for await (const c of process.stdin) s += c;
     print(await TOOLS.relay_save_feedback.run({ id: args[0] || "latest", feedback: parseFeedback(s) }));
   },
+  async connect() {
+    const { pos, flags } = parseFlags(args);
+    if (flags.status) {
+      const apps = status();
+      if (flags.json) return print(JSON.stringify({ apps, command: commandAdded(), server: server(), shim: shimPath }));
+      for (const a of apps) console.log(`  ${a.connected === "yes" ? "\u2713" : a.connected === "old" ? "!" : "\xB7"} ${a.name.padEnd(26)} ${a.connected === "yes" ? "connected" : a.connected === "old" ? "needs an update: relay connect " + a.id : a.found ? "relay connect " + a.id : "not on this computer"}`);
+      return;
+    }
+    const done = connect(pos);
+    if (flags.json) return print(JSON.stringify(done));
+    if (!done.length) return console.log("No AI apps found. Install Claude, ChatGPT or Gemini, then run this again.");
+    for (const r of done) console.log(`${r.ok ? "\u2713" : "\u2717"} ${r.name}: ${r.message}`);
+    if (done.some((r) => r.ok)) console.log("\nThen try: \u201CAdd this job to Relay and set up my interviews: \u2026\u201D");
+    else process.exitCode = 1;
+  },
+  async "install-command"() {
+    print(addCommand());
+  },
+  async version() {
+    print(package_default.version);
+  },
   async help() {
     console.log(`relay \u2014 Relay job tracker & mock interviews from the command line
+  relay connect [app]                   add Relay to your AI apps (claude, claude-code, codex, antigravity, gemini)
+  relay connect --status                see which ones have it
   relay status                          profile, positions, counts
   relay track                           application pipeline summary
   relay apply <company> <role> [flags]  log a new job application
@@ -1112,7 +1463,7 @@ var cli = {
   relay mcp                             run as an MCP server (stdio)`);
   }
 };
-Promise.resolve().then(() => (cli[cmd] || cli.help)()).catch((e) => {
+Promise.resolve().then(() => (cli[cmd] || (["-v", "--version"].includes(cmd) ? cli.version : cli.help))()).catch((e) => {
   console.error(e.message);
   process.exit(1);
 });

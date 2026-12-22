@@ -6,7 +6,7 @@ const { chromium } = require('playwright-core'), path = require('path'), fs = re
   const b = await chromium.launch({ executablePath: require('./paths.cjs').chromium, args: [...require('./paths.cjs').gl, '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } }), errors = []; p.on('pageerror', e => errors.push(e.message))
   await p.addInitScript(() => {
-    const saved = {}, sent = window.__sent = [], ev = (op, text = '') => setTimeout(() => window.nativeEvent(op, text))
+    const saved = { data: '{"settings":{"welcomed":true}}' }, sent = window.__sent = [], ev = (op, text = '') => setTimeout(() => window.nativeEvent(op, text))
     window.__play = async url => {
       const ctx = new OfflineAudioContext(1, 1, 48000), buf = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()), x = buf.getChannelData(0), n = 960
       const t0 = performance.now(); window.__log = []; let i = 0

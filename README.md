@@ -16,7 +16,22 @@ An interviewer talks with you using the voice mode of an app you already have: C
 | **Windows** | `Relay-…-Windows-x64.exe` | SmartScreen may say it doesn't recognize the app. Click **More info**, then **Run anyway**. |
 | **Linux** | `.deb` or `.AppImage` | On Ubuntu 24.04 or later, use the `.deb`. |
 
-Only download Relay from this page.
+Only download Relay from this page. After that it keeps itself up to date: new versions download in the background and install when you restart it. You can turn that off in **Settings → Updates**.
+
+## Let your AI help
+
+Claude, ChatGPT and Gemini can add jobs from a posting, set up the rounds, fill in your stories and grade your interviews. In Relay, open **Settings → Your AI apps** and press **Connect**, then restart that app and try:
+
+> Add this job to Relay and set up my interviews: *(paste the posting)*
+
+Prefer a terminal? Press **Add command** on the same page, then:
+
+```bash
+relay connect            # add Relay to every AI app on this computer
+relay connect --status   # see which ones have it
+relay apply "Duolingo" "Learning designer" --next 2027-01-15
+relay help
+```
 
 ## Your first practice
 
@@ -41,7 +56,7 @@ The interviewer can read your code and draw on the whiteboard when the voice app
 - **Home**: what to do next, one button to do it, and a globe with the logo of every company you've applied to. Zoom in and crowded cities spread out. It works the same with interviews booked, with only applications, and with nothing yet. Return starts the practice.
 - **Progress**: score, filler word and pace trends, your weakest skills, the days you practiced, a weekly goal and every past interview.
 - **Jobs and their interviews**: a board, a calendar (interviews, answer-by dates and suggested prep days) and a globe. One application can cover several cities. Each job has its own page with its interview loop. Practicing a round tells the interviewer which round of the loop this is, what to focus on, which questions earlier sessions already asked (so you get new ones) and what earlier feedback said to work on. After a review, "Same round, new questions" or "Next round" continues the loop.
-- **Connect your AI (MCP + CLI)**: `relay mcp` is an MCP server for Claude, Codex or any MCP app. Paste a job posting into your AI app and it sets up the position and rounds, fills in your profile, STAR stories and questions to ask, reads your sessions and saves graded feedback straight into Relay. Settings → Connect your AI shows the config and can add it to Claude or Codex for you. The `relay` command (in Relay's data folder: `~/Library/Application Support/Relay` on Mac, `%APPDATA%\Relay` on Windows, `~/.config/Relay` on Linux) does the same from a terminal: `relay status`, `relay positions`, `relay sessions`, `relay grade latest`.
+- **Connect your AI (MCP and CLI)**: `relay mcp` is an MCP server for Claude, Codex or any MCP app, and `relay` does the same from a terminal: `relay status`, `relay track`, `relay sessions`, `relay grade latest`. `relay connect` sets up Claude, Claude Code, Codex, Antigravity and the Gemini command line.
 - **Prepare**: a checklist for the next interview, STAR stories by what they show, quick questions (answer out loud, tick what you covered, and Relay decides when to ask again), questions to ask, and a short guide with every framework.
 - **Light and dark**: follows the computer, or pick one in Settings.
 - **Whiteboard**: pen with pressure, highlighter, shapes, arrows, databases, text, sticky notes, laser, select/move, pages, templates (system design, issue tree, 2×2, STAR) and undo. The interviewer can see it (board.png, a text summary and on-device handwriting recognition) and draw on it (draw.txt).
@@ -62,7 +77,7 @@ The desktop app is built with Electron from the same UI and server (`src/desktop
 
 ```bash
 npm install
-npm run dist:win      # build/desktop/Relay-<version>-Windows-x64.exe (+ .zip)
+npm run dist:win      # build/desktop/Relay-<version>-Windows-x64.exe
 npm run dist:linux    # build/desktop/Relay-<version>-Linux-x86_64.AppImage (+ .deb)
 npm run desktop       # run it from source
 ```
@@ -96,6 +111,7 @@ tests/run.sh               # views, face motion, board sync + interviewer drawin
 
 - Recordings, transcripts, jobs and stories stay on your computer. Relay has no account, no server and no analytics.
 - The interview itself happens in ChatGPT, Claude or Gemini, so what you say there is covered by that company's terms. Grading sends the transcript to the AI you choose.
+- To update itself, Relay asks GitHub for the latest version every few hours. Nothing about you is sent.
 - When you add a job, Relay looks up the company's logo and location on the company's site and Wikidata. On Windows and Linux it downloads a speech model (about 75 MB) once.
 - The iPad board is only reachable with the private link in its QR code.
 

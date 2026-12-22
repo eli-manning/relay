@@ -5,7 +5,7 @@ const soft = process.platform !== 'darwin' || !!process.env.SOFT_GL
 ;(async () => {
   const browser = await chromium.launch({ executablePath: exe, args: [...require('./paths.cjs').gl] })
   try {
-    const p = await browser.newPage({ viewport: { width: 1370, height: 890 } })
+    const p = await browser.newPage({ viewport: { width: 1370, height: 890 } }); await require('./paths.cjs').returning(p)
     p.setDefaultTimeout(20000)
     const errors = []
     p.on('pageerror', (e) => {

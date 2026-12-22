@@ -23,6 +23,7 @@ const root = path.join(__dirname, '..')
     p.on('dialog', d => d.accept())
     if (process.env.DEBUG) p.on('console', m => console.log('console:', m.text().slice(0, 600)))
     await p.waitForSelector('[data-go=new]', { timeout: 20000 })
+    await p.waitForTimeout(500); result.welcome = await p.locator('dialog.welcome').count(); await p.keyboard.press('Escape'); await p.waitForTimeout(300)
     result.host = await p.evaluate(() => !!window.relayHost)
     if (process.env.DEBUG) await p.evaluate(() => { const ce = console.error; console.error = (...a) => ce(...a.map(x => x?.stack || x)) })
     await p.click('[data-go=new]'); await p.click('[data-value=technical]'); await p.click('[data-track=system]'); await p.click('[data-enter]'); await p.waitForTimeout(1500)
@@ -60,14 +61,14 @@ const root = path.join(__dirname, '..')
     result.sessions = saved.sessions.length
     // Connect your AI
     await p.click('[data-go=settings]'); await p.waitForTimeout(800)
-    result.cli = (await p.textContent('.connectrow pre')).slice(0, 200)
-    await p.click('.aiapp:has-text("ChatGPT") button'); await p.waitForTimeout(800)
+    await p.waitForSelector('.aiapp'); result.cli = (await p.textContent('.connectrow pre')).slice(0, 200)
+    await p.click('[data-ai=ChatGPT] button'); await p.waitForSelector('[data-ai=ChatGPT] .connected')
     result.codex = fs.readFileSync(path.join(env.CODEX_HOME, 'config.toml'), 'utf8')
     await p.screenshot({ path: path.join(tmp, 'settings.png') }).catch(() => { })   // only for looking at; a hidden window can't always be captured
   } catch (e) { result.error = e.message.split('\n')[0]; try { await app.windows()[0].screenshot({ path: path.join(tmp, 'fail.png') }); result.state = await app.windows()[0].evaluate(() => document.querySelector('#linkState')?.textContent + ' / ' + document.querySelector('#transBtn')?.textContent); result.voice = await Promise.all(app.windows().map(w => w.evaluate(() => { const a = document.querySelector('audio'); return a ? `audio paused=${a.paused} t=${a.currentTime} err=${a.error?.code}` : location.href.slice(0, 40) }))) } catch { } } finally { await app.close().catch(() => { }); fs.rmSync(path.join(root, 'web', 'test-voice.wav'), { force: true }) }
   for (const [k, v] of Object.entries(result)) console.log(k + ':', typeof v === 'string' ? v.replace(/\n/g, ' ⏎ ') : v)
   const ok = result.host && result.windows >= 2 && /Hearing/.test(result.linked || '') && /public API|take a minute/i.test(result.captions || '') && /clarifying/i.test(result.captions || '') &&
-    /board\.png/.test(result.files || '') && /doc\.md/.test(result.files || '') && result.boardItems >= 1 && result.sessions === 1 && /mcp_servers\.relay/.test(result.codex || '') && !result.error
+    /board\.png/.test(result.files || '') && /doc\.md/.test(result.files || '') && result.boardItems >= 1 && result.sessions === 1 && result.welcome === 1 && /mcp_servers\.relay/.test(result.codex || '') && !result.error
   console.log(errors.length ? errors.join('\n') : 'NO ERRORS'); console.log(ok ? 'DESKTOP PASS' : 'DESKTOP FAIL')
   console.log('tmp', tmp)
   process.exit(ok ? 0 : 1)

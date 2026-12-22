@@ -1,11 +1,12 @@
 // Settings, saved as they change. Also the sample data that shows Relay full.
-import { h, data, saveData, store, mac, isNative, isMac, os, copyText, toast, toggle, segmented, applyTheme } from './core.js'
+import { h, data, saveData, store, mac, isNative, isMac, os, copyText, toast, toggle, segmented, applyTheme, bus } from './core.js'
 import { icon } from './icons.js'
 import { voices, voiceFor } from '../people.js'
 import { PEOPLE } from '../face.js'
 import { providers } from './room.js'
 import { padDialog } from './pad-dialog.js'
-import { connectAI } from './positions.js'
+import { connectAI } from './connect.js'
+import { updateRow } from './updates.js'
 import { fixLocations } from './locations.js'
 import { sampleData } from './sample.js'
 import { view, pageHead, line, labeled, select, input, area, personPlate } from './shell.js'
@@ -26,8 +27,10 @@ export function settings() {
     set('Interviewers', line('Voices from', select(Object.entries(providers).map(([k, v]) => [k, v.name]), st.provider, v => { st.provider = v; saveData(); drawCast() }, { small: true, search: false })), cast),
     set('Interview room', sw('coach', 'Live coaching', 'On by default for new interviews'), sw('captions', 'Live transcript', 'Shown beside the interviewer'), sw('sounds', 'Soft chimes', 'For nudges and the timer'),
       h('div.line', h('span', 'Whiteboard on your iPad', h('small', 'Draw with Apple Pencil while the interviewer watches.')), h('button', { onclick: () => padDialog() }, 'Pair'))),
-    set('Privacy', h('p', 'Relay has no server. ' + where), h('p', 'Nothing leaves this computer unless you paste it into your AI app, share a session folder with it, or have it grade an interview. During an interview, the voice app hears you as it does in its own voice mode. To show a company’s logo and place it on the globe, Relay looks up the company’s website and Wikidata.'),
+    set('Updates', updateRow()),
+    set('Privacy', h('p', 'Relay has no server. ' + where), h('p', 'Nothing leaves this computer unless you paste it into your AI app, share a session folder with it, or have it grade an interview. During an interview, the voice app hears you as it does in its own voice mode. To show a company’s logo and place it on the globe, Relay looks up the company’s website and Wikidata. To update itself, it asks GitHub for the latest version.'),
       h('div.line', h('span', 'Your jobs, stories and scores', h('small', 'As one file')), h('button', { onclick: () => { const blob = JSON.stringify(data, null, 1); if (isNative) mac('save', { name: 'Relay data.json', text: blob }); else copyText(blob).then(() => toast('Copied')) } }, 'Export'))),
+    set('Walkthrough', h('div.line', h('span', 'See how Relay works', h('small', 'A one-minute tour of each page.')), h('button', { onclick: () => bus.emit('tour') }, 'Show me around'))),
     set('Sample data', sampleRow())))
 }
 

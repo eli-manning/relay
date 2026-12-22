@@ -3,7 +3,7 @@ const { chromium } = require('playwright-core')
 const exe = require('./paths.cjs').chromium
 ;(async () => {
   const b = await chromium.launch({ executablePath: exe, args: ['--autoplay-policy=no-user-gesture-required'] })
-  const p = await b.newPage({ viewport: { width: 1440, height: 900 } })
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 } }); await require('./paths.cjs').returning(p)
   const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()))
   await p.goto('http://127.0.0.1:8742/'); await p.waitForTimeout(500)
   await p.click('[data-go=new]'); await p.click('[data-value=technical]'); await p.click('[data-track=learning]'); await p.click('[data-enter]'); await p.waitForTimeout(2500)

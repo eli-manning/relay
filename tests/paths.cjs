@@ -6,3 +6,5 @@ const fs = require('fs'), mac = path.join(os.homedir(), 'Library/Caches/ms-playw
 exports.chromium = process.env.CHROMIUM || (fs.existsSync(mac) ? mac : undefined)
 // 3D: the Mac's graphics card, or drawn in software elsewhere, because build machines have no graphics card.
 exports.gl = process.platform === 'darwin' && !process.env.SOFT_GL ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+/** Start as someone who has been through the first-run walkthrough. */
+exports.returning = p => p.addInitScript(() => { const d = JSON.parse(localStorage['relay:data'] || '{}'); (d.settings ||= {}).welcomed = true; localStorage['relay:data'] = JSON.stringify(d) })

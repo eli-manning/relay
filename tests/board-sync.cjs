@@ -5,7 +5,7 @@ const PAD = +(process.env.RELAY_PAD_PORT || 47811)
 ;(async () => {
   const token = fs.readFileSync(require('path').join(process.env.RELAY_DATA || require('./paths.cjs').support, 'pad-token'), 'utf8').trim()
   const b = await chromium.launch({ executablePath: exe })
-  const mac = await b.newPage({ viewport: { width: 1440, height: 900 } }), errors = []
+  const mac = await b.newPage({ viewport: { width: 1440, height: 900 } }), errors = []; await require('./paths.cjs').returning(mac)
   for (const p of [mac]) p.on('pageerror', e => errors.push(e.message))
   await mac.goto('http://127.0.0.1:8742/'); await mac.waitForTimeout(400)
   await mac.click('[data-go=new]'); await mac.click('[data-value=technical]'); await mac.click('[data-track=system]'); await mac.click('[data-enter]'); await mac.waitForTimeout(1500)

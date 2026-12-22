@@ -2,7 +2,7 @@
 const { chromium } = require('playwright-core')
 const out = process.argv[2] || '.'
 ;(async () => {
-  const b = await chromium.launch({executablePath: require('./paths.cjs').chromium}), p = await b.newPage({ viewport: { width: 1440, height: 900 } })
+  const b = await chromium.launch({executablePath: require('./paths.cjs').chromium}), p = await b.newPage({ viewport: { width: 1440, height: 900 } }); await require('./paths.cjs').returning(p)
   const errors = []
   p.on('pageerror', e => errors.push('pageerror: ' + e.message))
   p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()) })

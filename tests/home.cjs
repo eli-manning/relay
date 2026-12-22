@@ -8,7 +8,7 @@ const many = [job('a', 'Acme', 'interviewing', ['Pittsburgh'], { nextDate: iso(3
   const b = await chromium.launch({ executablePath: require('./paths.cjs').chromium, args: [...require('./paths.cjs').gl] })
   const open = async (positions, size = { width: 1440, height: 900 }) => {
     const p = await (await b.newContext({ viewport: size })).newPage(); p.on('pageerror', e => bad.push('pageerror ' + e.message))
-    await p.addInitScript(d => { if (!localStorage['relay:data']) localStorage['relay:data'] = JSON.stringify(d) }, { positions, sessions: [], profile: {}, settings: { sounds: false } })
+    await p.addInitScript(d => { if (!localStorage['relay:data']) localStorage['relay:data'] = JSON.stringify(d) }, { positions, sessions: [], profile: {}, settings: { sounds: false, welcomed: true } })
     await p.goto('http://127.0.0.1:8742/'); await p.waitForSelector('.globe.up', { timeout: 15000 }); return p
   }
   const h1 = p => p.innerText('.hometext h1'), state = p => p.evaluate(() => { const s = document.querySelector('.globe').state(); return { zoom: s.zoom, n: s.pins.length, cities: s.pins.map(x => x.city) } })
@@ -26,7 +26,7 @@ const many = [job('a', 'Acme', 'interviewing', ['Pittsburgh'], { nextDate: iso(3
       await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(300)
       await p.keyboard.press('Enter'); await p.waitForTimeout(500); check('Enter opens setup for it', /for Bolt/.test(await p.innerText('.setuphead h1')))
       await p.click('.setupstage .back'); await p.waitForTimeout(500); check('Back returns Home, on the same job', /Bolt/.test(await h1(p)))
-      await p.click('.tocal'); await p.waitForTimeout(300); check('Calendar opens from Home', await p.locator('.calday').count() === 28 && await p.locator('.event.interview').count() >= 2 && await p.locator('.event.due').count() === 1)
+      await p.click('.tocal'); await p.waitForTimeout(300); check('Calendar opens from Home', await p.locator('.calday.now').count() === 1 && await p.locator('.event.interview').count() >= 2 && await p.locator('.event.due').count() === 1)
       const prep = await p.locator('.event.prep').count(); await p.click('.preptoggle .switch'); check('prep can be hidden', prep > 0 && await p.locator('.event.prep').count() === 0)
       await p.keyboard.press('Meta+k'); await p.keyboard.type('crate'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); check('search opens a job', await p.innerText('.jobhead h1') === 'Crate')
       await p.click('[data-go=home]'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500); await p.keyboard.press('Enter'); await p.waitForTimeout(900); check('Enter twice starts the interview', await p.locator('#view.room').count() === 1)
