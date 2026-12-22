@@ -15,6 +15,7 @@ swiftc -O -swift-version 5 -target "$ARCH-apple-macos14.4" native/main.swift nat
 wait $js; wait $sw
 cp native/bundle/Info.plist "$APP/Contents/"
 rsync -a --delete web/ "$APP/Contents/Resources/"
+cp native/runner.mjs "$APP/Contents/Resources/"
 cp native/bundle/*.icns "$APP/Contents/Resources/"; cp LICENSE THIRD-PARTY.md "$APP/Contents/Resources/"
 cp "$NODE" "$APP/Contents/MacOS/relay-node"; chmod 755 "$APP/Contents/MacOS/relay-node"
 xattr -cr "$APP"

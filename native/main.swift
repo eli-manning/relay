@@ -33,6 +33,32 @@ final class Relay: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.finishOpening() }
   }
+  private var codeBusy = false
+  private func runCode(_ text: String) {
+    let o = json(text)
+    guard let id = o["id"] as? String, UUID(uuidString: id) != nil,
+          let lang = o["lang"] as? String, let code = o["code"] as? String else { return }
+    guard !codeBusy, code.utf8.count <= 256000 else {
+      emit("codeResult", id + "\nRunner busy or source larger than 256 KB."); return
+    }
+    codeBusy = true
+    let p = Process(), input = Pipe(), output = Pipe()
+    p.executableURL = URL(fileURLWithPath: nodePath)
+    p.arguments = [Bundle.main.resourceURL!.appendingPathComponent("runner.mjs").path, lang]
+    p.standardInput = input; p.standardOutput = output; p.standardError = output
+    DispatchQueue.global(qos: .userInitiated).async {
+      var result = ""
+      do {
+        try p.run()
+        try input.fileHandleForWriting.write(contentsOf: Data(code.utf8))
+        try input.fileHandleForWriting.close()
+        result = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        p.waitUntilExit()
+      } catch { result = error.localizedDescription }
+      let message = id + "\n" + result
+      DispatchQueue.main.async { self.codeBusy = false; self.emit("codeResult", message) }
+    }
+  }
   var lastData = ""
   var nodePath: String {
     // Relay carries its own Node, so nothing else has to be installed. The others help when running a build without it.
@@ -239,6 +265,7 @@ final class Relay: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
     case "updateAuto": updater.setAuto(text == "on")
     case "updateCheck": updater.check(asked: true)
     case "updateInstall": updater.install(reopen: true)
+    case "runCode": runCode(text)
     case "folder": makeFolder(text)
     case "write":
       let o = json(text)
