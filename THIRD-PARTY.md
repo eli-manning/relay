@@ -11,7 +11,7 @@ Relay's own code is MIT (see `LICENSE`). These parts have their own terms.
 | Mona Sans, Literata | `web/fonts/` | SIL Open Font License, beside the fonts |
 | Pyodide and the Python standard library | `web/py/` | MPL-2.0 and PSF |
 | sql.js | `web/vendor/` | MIT |
-| three.js, CodeMirror, ONNX Runtime Web, perfect-freehand, qrcode-generator | bundled in `web/js/`, `web/ort/` | MIT |
+| three.js, CodeMirror, Sucrase, Fengari, ONNX Runtime Web, perfect-freehand, qrcode-generator | bundled in `web/js/`, `web/ort/` | MIT |
 | Transformers.js, Draco | bundled in `web/js/` | Apache-2.0 |
 | d3-geo, topojson-client, world-atlas (Natural Earth) | map images and bundles | ISC, public domain |
 | Node.js | inside the Mac app | [MIT and others](https://github.com/nodejs/node/blob/main/LICENSE) |
