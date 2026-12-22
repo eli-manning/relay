@@ -23,12 +23,21 @@ final class VoiceStart {
     let a = field.filter { $0.isLetter || $0.isNumber }, b = brief.filter { $0.isLetter || $0.isNumber }
     return a.prefix(80) == b.prefix(80) && abs(a.count - b.count) < max(12, b.count / 12)
   }
-  static let hang = #"(^end (voice|call|session|live|conversation)|^exit voice|^hang up)"#
+  /// Apps whose standard accessibility switch Relay turned on. It can slow window animations, so it goes off again after the call.
+  private static let wokenLock = NSLock(); private static var wokenApps = Set<pid_t>()
+  static var woken: Set<pid_t> { get { wokenLock.withLock { wokenApps } } set { wokenLock.withLock { wokenApps = newValue } } }
+  static func quiet() {
+    for pid in woken { AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXEnhancedUserInterface" as CFString, kCFBooleanFalse) }
+    woken = []
+  }
+  static let hang = #"(^(end|stop) (voice|call|session|live|conversation)|^(exit|leave) voice|^hang up)"#
   private var run = 0
   private let queue = DispatchQueue(label: "Relay.VoiceStart", qos: .userInitiated)
   static var allowed: Bool { AXIsProcessTrusted() }
   static func askPermission() { _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }
-  func cancel() { run += 1 }
+  func cancel() { run += 1; Self.quiet() }
+  /// Brings the voice app forward, then Relay again. Set by the app window.
+  var show: (_ bundle: String) -> Void = { _ in }, back: () -> Void = {}
 
   /// `report` arrives on the main thread. `manual` carries what is left for the person to do.
   func start(_ key: String, brief: String, folder: String = "", voice: String = "", report: @escaping (Step, String) -> Void) {
@@ -87,8 +96,14 @@ final class VoiceStart {
     }
     // The first time, the app may ask whether to trust the session folder. That is the person's call: say so and wait.
     var asked = false, deadline = Date().addingTimeInterval(20), send: AXUIElement?, filled: Date?, retried = false
+    // Newer apps keep their controls to themselves until their window has been on screen once, so a window on another desktop
+    // or behind a full-screen app looks empty. Show it just long enough to read, then come back to Relay.
+    let began = Date(); var shown = false, returned = false
     while send == nil, Date() < deadline, alive() {
-      if let s = Screen(app.bundle) {
+      let now = Screen(app.bundle)
+      if !shown, !asked, now?.boxes.isEmpty ?? true, Date().timeIntervalSince(began) > 3.5 { shown = true; deadline = max(deadline, Date().addingTimeInterval(25)); DispatchQueue.main.async { self.show(app.bundle) } }
+      if shown, !returned, let now, !now.boxes.isEmpty { returned = true; DispatchQueue.main.async { self.back() } }
+      if let s = now {
         if s.fields.contains(where: { Self.same($0, brief) }) { send = s.button(Self.send); filled = filled ?? Date() }
         // Antigravity can show the text while still taking its box for empty, when it is starting up: no Send appears. Put it in afresh.
         if send == nil, !retried, let since = filled, Date().timeIntervalSince(since) > 2.5 {
@@ -99,7 +114,7 @@ final class VoiceStart {
       }
       if send == nil { Thread.sleep(forTimeInterval: 0.3) }
     }
-    guard let send else { return tell(.manual, "send") }
+    guard let send else { return tell(.manual, "send") }   // still in front if it was shown, ready for the person to press
     guard alive() else { return }
     tell(.sending, "")
     AXUIElementPerformAction(send, kAXPressAction as CFString)
@@ -109,12 +124,15 @@ final class VoiceStart {
     _ = until(45, { s in s.button(Self.stop) == nil ? s.root : nil })
     guard alive() else { return }
     var matched = false
-    if app.bundle != "com.openai.codex", !voice.isEmpty {
+    // Claude moved its voice list, and looking for it left Settings open over the voice button. Use the voice already chosen there.
+    if app.bundle == "com.google.antigravity", !voice.isEmpty {
       matched = chooseProviderVoice(app, voice, until, alive)
     }
     guard alive() else { return }
     tell(.voice, "")
-    if let button = until(6, { $0.button(Self.voice) }) { AXUIElementPerformAction(button, kAXPressAction as CFString) }
+    // Claude sometimes carries voice into a new chat by itself. Then there is nothing to press.
+    let already = { (s: Screen) in app.bundle == "com.anthropic.claudefordesktop" ? s.button(Self.ending) : nil }
+    if let button = until(6, { already($0) ?? $0.button(Self.voice) }) { if Screen(app.bundle).flatMap(already) == nil { AXUIElementPerformAction(button, kAXPressAction as CFString) } }
     else if let keys = app.shortcut, let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundle).first {
       for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: keys.key, keyDown: down); e?.flags = keys.flags; e?.postToPid(running.processIdentifier) }
     } else { return tell(.manual, "voice") }
@@ -144,11 +162,15 @@ final class VoiceStart {
       for _ in 0..<3 where !ended {
         guard !NSRunningApplication.runningApplications(withBundleIdentifier: app.bundle).isEmpty else { ended = true; break }
         // Claude has no end button: turning its microphone off ends the call. Elsewhere that only mutes.
-        guard let s = Screen(app.bundle) else { continue }
-        guard let b = s.button(Self.hang) ?? s.button("^turn off microphone$") else { ended = true; break }
+        guard let s = Screen(app.bundle), !s.buttons.isEmpty else { Thread.sleep(forTimeInterval: 0.5); continue }   // unreadable is not the same as ended
+        guard let b = s.button(Self.hang) ?? s.button("^turn off microphone$") else {
+          if s.button(Self.ending) == nil { ended = true; break }   // only ended when nothing on screen says otherwise
+          Thread.sleep(forTimeInterval: 0.5); continue
+        }
         AXUIElementPerformAction(b, kAXPressAction as CFString)
-        for _ in 0..<8 where !ended { Thread.sleep(forTimeInterval: 0.3); if let now = Screen(app.bundle), now.button(Self.ending) == nil { ended = true } }
+        for _ in 0..<8 where !ended { Thread.sleep(forTimeInterval: 0.3); if let now = Screen(app.bundle), !now.buttons.isEmpty, now.button(Self.ending) == nil { ended = true } }
       }
+      Self.quiet()
       DispatchQueue.main.async { done(ended) }
     }
   }
@@ -211,7 +233,7 @@ final class VoiceStart {
   private func choose(_ voice: String, _ until: (Double, (Screen) -> AXUIElement?) -> AXUIElement?) -> Bool? {
     func press(_ x: AXUIElement?) -> Bool { guard let x else { return false }; return AXUIElementPerformAction(x, kAXPressAction as CFString) == .success }
     guard voice.range(of: Self.voices, options: [.regularExpression,.caseInsensitive]) != nil else { return nil }
-    guard press(until(4, { $0.button("^voice settings$") })) else { return nil }
+    guard press(until(1.5, { $0.button("^voice settings$") })) else { return nil }
     defer { _ = press(until(1.5, { $0.button("^close voice settings$") })) }
     guard let current = until(3, { $0.menu(Self.voices) }) else { return nil }
     if (Screen.get(current, "AXTitle") as? String)?.lowercased() == voice.lowercased() { return false }
@@ -252,7 +274,11 @@ final class VoiceStart {
     init?(_ bundle: String) {
       guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else { return nil }
       let e = AXUIElementCreateApplication(app.processIdentifier); AXUIElementSetMessagingTimeout(e, 2)
-      AXUIElementSetAttributeValue(e, "AXManualAccessibility" as CFString, kCFBooleanTrue)   // Electron apps hide their controls until asked
+      // Electron apps hide their controls until asked. ChatGPT stopped taking Electron's own switch and only knows the standard one,
+      // which answers with an error even when it works.
+      if AXUIElementSetAttributeValue(e, "AXManualAccessibility" as CFString, kCFBooleanTrue) != .success, !VoiceStart.woken.contains(app.processIdentifier) {
+        AXUIElementSetAttributeValue(e, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue); VoiceStart.woken.insert(app.processIdentifier)
+      }
       guard let window = (Self.get(e, "AXFocusedWindow") ?? (Self.get(e, "AXWindows") as? [AnyObject])?.first) else { return nil }
       root = window as! AXUIElement
       var buttons: [(String, AXUIElement)] = [], menus = buttons, radios = buttons, boxes = buttons, texts = buttons, n = 0
@@ -267,7 +293,14 @@ final class VoiceStart {
         } else if role == "AXTextArea" || role == "AXTextField" { boxes.append((Self.get(x, "AXValue") as? String ?? "", x)) }
         for c in Self.get(x, "AXChildren") as? [AXUIElement] ?? [] { walk(c, depth + 1) }
       }
-      walk(root, 0); self.buttons = buttons; self.menus = menus; self.radios = radios; self.boxes = boxes; self.labels = texts
+      walk(root, 0)
+      // ChatGPT moves a call into a small floating window while its main one is behind others. Look there for the call's own buttons, and only those.
+      let main = (buttons, menus, radios, boxes, texts)
+      buttons = []
+      for other in Self.get(e, "AXWindows") as? [AXUIElement] ?? [] where !CFEqual(other, root) { n = 0; walk(other, 0) }
+      let call = buttons.filter { $0.0.range(of: VoiceStart.hang, options: [.regularExpression, .caseInsensitive]) != nil }
+      (buttons, menus, radios, boxes, texts) = main; buttons += call
+      self.buttons = buttons; self.menus = menus; self.radios = radios; self.boxes = boxes; self.labels = texts
     }
     func button(_ pattern: String) -> AXUIElement? { Self.first(buttons, pattern) }
     func menu(_ pattern: String) -> AXUIElement? { Self.first(menus, pattern) }

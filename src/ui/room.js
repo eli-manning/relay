@@ -320,7 +320,7 @@ function connectStep(s, detail) {
   }
   if (s === 'manual') line(detail === 'open' ? `Couldn’t open ${app}. Open it, paste the brief and start voice.` : detail === 'send' ? `Press send in ${app}, then turn voice on.` : `Turn voice on in ${app}.`, true)
   if (s === 'done') {
-    if (isMac && !detail) toast('Connected with the app’s current voice. Could not confirm ' + R.setup.voice + '.', 'warn')
+    if (isMac && !detail) toast(`Using the voice already set in ${app}. To change it, pick one in ${app}’s voice settings.`)
     R.voiceOn = true; markRow('s2', 'ok'); line(speaksFirst(R.setup.provider) ? `Voice is on. ${personName(R.setup.person)} will say hello.` : 'Voice is on. Say hi to start.')
     if (isMac && !R.running) startOrEnd()
   }

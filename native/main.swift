@@ -229,6 +229,13 @@ final class Relay: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
       // The apps ask once whether to trust a folder, so give them the one that holds every session.
       let dir = o["files"] as? Bool == true ? ((try? documents().path) ?? "") : ""
       keepInterviewVisible(info.bundle)
+      voiceStart.show = { [weak self] bundle in
+        self?.finishOpening()
+        guard let at = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return }
+        let config = NSWorkspace.OpenConfiguration(); config.activates = true
+        NSWorkspace.shared.openApplication(at: at, configuration: config) { _, _ in }
+      }
+      voiceStart.back = { [weak self] in NSApp.activate(ignoringOtherApps: true); self?.w.makeKeyAndOrderFront(nil) }
       voiceStart.start(provider, brief: brief, folder: dir, voice: o["voice"] as? String ?? "") { [weak self] step, detail in
         if step != .opening { self?.finishOpening() }
         self?.emit("connect", step.rawValue + "\n" + detail)
