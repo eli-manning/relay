@@ -14,6 +14,7 @@ const root = path.join(__dirname, '..')
   fs.copyFileSync(path.join(__dirname, 'interviewer.wav'), path.join(root, 'web', 'test-voice.wav'))
   // Reuse an already downloaded speech model instead of fetching it again.
   const models = process.env.RELAY_MODELS || path.join(require('./paths.cjs').support, 'models')
+  fs.mkdirSync(env.CODEX_HOME, { recursive: true })   // so ChatGPT counts as installed
   fs.mkdirSync(env.RELAY_DATA, { recursive: true }); if (fs.existsSync(models)) fs.symlinkSync(models, path.join(env.RELAY_DATA, 'models'), 'junction')
   const app = await electron.launch({ args: [root, ...(process.platform === 'linux' && process.env.CI ? ['--no-sandbox'] : [])], env, timeout: process.env.CI ? 120000 : 30000 })
   const result = {}, errors = []
