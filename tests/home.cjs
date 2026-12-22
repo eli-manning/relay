@@ -5,7 +5,7 @@ const iso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d
 const job = (id, company, stage, locations, extra = {}) => ({ id, company, role: 'Software engineer', stage, locations, location: locations[0], created: 1, appliedAt: iso(-6), rounds: [{ id: id + 'r1', track: 'screen', title: 'Recruiter call', minutes: 20, sessions: [] }, { id: id + 'r2', track: 'coding', title: 'Coding', minutes: 45, sessions: [] }], history: [], ...extra })
 const many = [job('a', 'Acme', 'interviewing', ['Pittsburgh'], { nextDate: iso(3) }), job('b', 'Bolt', 'interviewing', ['San Francisco', 'New York', 'Remote'], { nextDate: iso(6) }), job('c', 'Crate', 'offer', ['Boston'], { nextDate: iso(9) }), ...['Dart', 'Ember', 'Flux', 'Grid'].map((n, i) => job('n' + i, n, 'applied', ['New York']))]
 ;(async () => {
-  const b = await chromium.launch({ executablePath: require('./paths.cjs').chromium, args: ['--use-angle=metal', '--enable-gpu'] })
+  const b = await chromium.launch({ executablePath: require('./paths.cjs').chromium, args: [...require('./paths.cjs').gl] })
   const open = async (positions, size = { width: 1440, height: 900 }) => {
     const p = await (await b.newContext({ viewport: size })).newPage(); p.on('pageerror', e => bad.push('pageerror ' + e.message))
     await p.addInitScript(d => { if (!localStorage['relay:data']) localStorage['relay:data'] = JSON.stringify(d) }, { positions, sessions: [], profile: {}, settings: { sounds: false } })

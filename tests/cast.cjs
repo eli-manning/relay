@@ -1,7 +1,7 @@
 const { chromium } = require('playwright-core'), exe = require('./paths.cjs').chromium
 const assert = require('node:assert/strict')
 ;(async () => {
-  const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
+  const browser = await chromium.launch({ executablePath: exe, args: [...require('./paths.cjs').gl] })
   try {
     const p = await browser.newPage({ viewport: { width: 1370, height: 890 } })
     p.setDefaultTimeout(20000)

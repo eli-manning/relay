@@ -4,3 +4,5 @@ exports.support = process.platform === 'darwin' ? path.join(os.homedir(), 'Libra
 // Chromium for the browser tests: CHROMIUM, the Mac dev copy, or Playwright's own download (CI).
 const fs = require('fs'), mac = path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1140/chrome-mac/Chromium.app/Contents/MacOS/Chromium')
 exports.chromium = process.env.CHROMIUM || (fs.existsSync(mac) ? mac : undefined)
+// 3D: the Mac's graphics card, or drawn in software elsewhere, because build machines have no graphics card.
+exports.gl = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']

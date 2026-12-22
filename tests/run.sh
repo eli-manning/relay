@@ -11,7 +11,9 @@ node web/server.mjs >/dev/null 2>&1 & srv=$!
 trap 'kill $srv' EXIT
 sleep 0.6
 out=$(mktemp -d); bad=0; pids=(); names=()
-start() { local n=$1; shift; "$@" >"$out/$n.log" 2>&1 & pids+=($!); names+=("$n"); }
+# A test that hangs fails after four minutes instead of holding everything up.
+limit=(); for t in timeout gtimeout; do "$t" --version 2>/dev/null | grep -q coreutils && { limit=("$t" -k 5 240); break; }; done
+start() { local n=$1; shift; ${limit[@]+"${limit[@]}"} "$@" >"$out/$n.log" 2>&1 & pids+=($!); names+=("$n"); }
 finish() { for i in "${!pids[@]}"; do if wait "${pids[$i]}" && ! grep -qE 'FAIL|pageerror' "$out/${names[$i]}.log"; then echo "ok   ${names[$i]}: $(tail -1 "$out/${names[$i]}.log")"; else bad=1; echo "FAIL ${names[$i]}"; tail -8 "$out/${names[$i]}.log"; fi; done; pids=(); names=(); }
 start convo node tests/convo.mjs
 start mcp node tests/mcp.cjs
@@ -26,7 +28,7 @@ start places node tests/places.mjs
 finish
 start ui-smoke node tests/ui-smoke.cjs "$out"
 finish
-start mac-link node tests/mac-link.cjs
+[ "$(uname)" = Darwin ] && start mac-link node tests/mac-link.cjs   # the Mac app's own voice link, timed to the millisecond
 start face-motion node tests/face-motion.cjs "$out"
 start cast node tests/cast.cjs "$out"
 finish

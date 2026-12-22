@@ -15,7 +15,7 @@ const root = path.join(__dirname, '..')
   // Reuse an already downloaded speech model instead of fetching it again.
   const models = process.env.RELAY_MODELS || path.join(require('./paths.cjs').support, 'models')
   fs.mkdirSync(env.RELAY_DATA, { recursive: true }); if (fs.existsSync(models)) fs.symlinkSync(models, path.join(env.RELAY_DATA, 'models'), 'junction')
-  const app = await electron.launch({ args: [root, ...(process.platform === 'linux' && process.env.CI ? ['--no-sandbox'] : [])], env, timeout: 30000 })
+  const app = await electron.launch({ args: [root, ...(process.platform === 'linux' && process.env.CI ? ['--no-sandbox'] : []), ...(process.platform !== 'darwin' && process.env.CI ? require('./paths.cjs').gl : [])], env, timeout: 30000 })
   const result = {}, errors = []
   try {
     const p = await app.firstWindow()

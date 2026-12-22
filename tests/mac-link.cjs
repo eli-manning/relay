@@ -3,7 +3,7 @@
 // that lips follow the sound closely, and that a silent Apple recognizer hands over to Whisper.
 const { chromium } = require('playwright-core'), path = require('path'), fs = require('fs')
 ;(async () => {
-  const b = await chromium.launch({ executablePath: require('./paths.cjs').chromium, args: ['--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
+  const b = await chromium.launch({ executablePath: require('./paths.cjs').chromium, args: [...require('./paths.cjs').gl, '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } }), errors = []; p.on('pageerror', e => errors.push(e.message))
   await p.addInitScript(() => {
     const saved = {}, sent = window.__sent = [], ev = (op, text = '') => setTimeout(() => window.nativeEvent(op, text))
