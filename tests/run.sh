@@ -30,7 +30,7 @@ finish
 start ui-smoke node tests/ui-smoke.cjs "$out"
 finish
 [ "$(uname)" = Darwin ] && start mac-link node tests/mac-link.cjs   # the Mac app's own voice link, timed to the millisecond
-start face-motion node tests/face-motion.cjs "$out"
+[ "$(uname)" = Darwin ] && start face-motion node tests/face-motion.cjs "$out"
 start cast node tests/cast.cjs "$out"
 finish
 start board-sync node tests/board-sync.cjs "$out"

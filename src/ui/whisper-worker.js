@@ -23,7 +23,9 @@ async function load(prefer) {
     }
     const dtype = { encoder_model: 'q8', decoder_model_merged: 'q8' }
     let device = 'wasm'
-    if (prefer !== 'wasm' && navigator.gpu) try { if (await navigator.gpu.requestAdapter()) device = 'webgpu' } catch { }
+    // A pretend graphics card (drawn by the processor) is far slower than using the processor directly.
+    const software = a => a.isFallbackAdapter || a.info?.isFallbackAdapter || /swiftshader|llvmpipe|software|basic render/i.test(`${a.info?.vendor} ${a.info?.architecture} ${a.info?.device} ${a.info?.description}`)
+    if (prefer !== 'wasm' && navigator.gpu) try { const a = await navigator.gpu.requestAdapter(); if (a && !software(a)) device = 'webgpu' } catch { }
     try { asr = await pipeline('automatic-speech-recognition', MODEL, { dtype: device === 'webgpu' ? { encoder_model: 'fp32', decoder_model_merged: 'q8' } : dtype, device, progress_callback: progress }) }
     catch (e) { if (device === 'wasm') throw e; device = 'wasm'; asr = await pipeline('automatic-speech-recognition', MODEL, { dtype, device, progress_callback: progress }) }
     postMessage({ type: 'ready', device })

@@ -3,6 +3,7 @@ import { h, mmss } from './core.js'
 import { Board, toolbar } from './board.js'
 import { connect } from './sync.js'
 import { Interviewer } from '../cast/rig.js'
+import { graphicsCard } from '../gpu.js'
 
 const app = document.getElementById('pad')
 const canvas = h('canvas.board')
@@ -18,6 +19,7 @@ let rig = null, person = '', faceFrame = null, lastFrameAt = 0
 async function setPerson(id) {
   if (!id || id === person || /^([A-Z]|glb:)/.test(id)) return
   person = id; rig?.dispose(); const next = h('canvas.facecanvas'); faceCanvas.replaceWith(next); faceCanvas = next
+  if (!graphicsCard()) return
   rig = new Interviewer(); rig.mount(next); await rig.setAvatar(id).catch(() => {})
 }
 const idle = { visemes: new Float32Array(15), jawOpen: 0, energy: 0, speaking: false }

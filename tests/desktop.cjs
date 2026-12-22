@@ -63,7 +63,7 @@ const root = path.join(__dirname, '..')
     result.cli = (await p.textContent('.connectrow pre')).slice(0, 200)
     await p.click('.aiapp:has-text("ChatGPT") button'); await p.waitForTimeout(800)
     result.codex = fs.readFileSync(path.join(env.CODEX_HOME, 'config.toml'), 'utf8')
-    await p.screenshot({ path: path.join(tmp, 'settings.png') })
+    await p.screenshot({ path: path.join(tmp, 'settings.png') }).catch(() => { })   // only for looking at; a hidden window can't always be captured
   } catch (e) { result.error = e.message.split('\n')[0]; try { await app.windows()[0].screenshot({ path: path.join(tmp, 'fail.png') }); result.state = await app.windows()[0].evaluate(() => document.querySelector('#linkState')?.textContent + ' / ' + document.querySelector('#transBtn')?.textContent); result.voice = await Promise.all(app.windows().map(w => w.evaluate(() => { const a = document.querySelector('audio'); return a ? `audio paused=${a.paused} t=${a.currentTime} err=${a.error?.code}` : location.href.slice(0, 40) }))) } catch { } } finally { await app.close().catch(() => { }); fs.rmSync(path.join(root, 'web', 'test-voice.wav'), { force: true }) }
   for (const [k, v] of Object.entries(result)) console.log(k + ':', typeof v === 'string' ? v.replace(/\n/g, ' ⏎ ') : v)
   const ok = result.host && result.windows >= 2 && /Hearing/.test(result.linked || '') && /public API|take a minute/i.test(result.captions || '') && /clarifying/i.test(result.captions || '') &&
