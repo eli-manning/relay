@@ -1,3 +1,4 @@
+import { languages } from './languages.js'
 // Review: one interview, looked back on. The verdict first, then what to fix, then everything behind it.
 import { h, esc, data, saveData, store, mac, isNative, copyText, toast, modal, mmss, bus, segmented } from './core.js'
 import { icon } from './icons.js'
@@ -118,8 +119,9 @@ function timelineStrip(rec, m, name) {
     h('div.lanerow', h('span'), h('div.times', h('span', '0:00'), marks.length ? h('span', 'Hover a mark for details') : null, h('span', mmss(total)))))
 }
 function codeReplay(rec) {
-  const tl = rec.codeTimeline, pre = h('pre.code', tl.at(-1).code), label = h('small.muted', `Final, ${mmss(tl.at(-1).at)}`)
-  const slider = h('input', { type: 'range', min: 0, max: tl.length - 1, value: tl.length - 1, oninput: e => { const s = tl[+e.target.value]; pre.textContent = s.code; label.textContent = `${mmss(s.at)}, snapshot ${+e.target.value + 1} of ${tl.length}` } })
+  const language = snap => languages[snap.lang || rec.lang]?.name || 'Code'
+  const tl = rec.codeTimeline, pre = h('pre.code', tl.at(-1).code), label = h('small.muted', `${language(tl.at(-1))} · Final, ${mmss(tl.at(-1).at)}`)
+  const slider = h('input', { type: 'range', min: 0, max: tl.length - 1, value: tl.length - 1, oninput: e => { const s = tl[+e.target.value]; pre.textContent = s.code; label.textContent = `${language(s)} · ${mmss(s.at)}, snapshot ${+e.target.value + 1} of ${tl.length}` } })
   return h('section.block', h('h2', 'Code replay'), h('div.row', slider, label), pre)
 }
 function exportMarkdown(rec, t) {
@@ -127,7 +129,7 @@ function exportMarkdown(rec, t) {
   const md = [`# ${t.name} · ${new Date(rec.created).toLocaleString()}`, '', `${Math.round(rec.seconds / 60)} minutes with ${personName(rec.setup?.person)}.`, '',
   fb ? `## Feedback\n\n**${fb.verdict || ''}** (${fb2overall(rec)?.toFixed(1)}/4)\n\n${fb.summary || ''}\n\n` + t.rubric.map(r => fb.scores[r.id] ? `- **${r.name}: ${fb.scores[r.id].score}/4.** ${fb.scores[r.id].evidence} → ${fb.scores[r.id].improve}` : '').join('\n') + `\n\n**Fix first:** ${(fb.fixes || []).join('; ')}` : '',
   `## Communication\n\n- Pace ${m.wpm} wpm, ${m.fillersPerMin} fillers/min, you spoke ${Math.round((m.talkShare || 0) * 100)}% of the time\n` + observations(m, t).map(o => '- ' + o).join('\n'),
-  rec.finalCode ? '## Final code\n\n```\n' + rec.finalCode + '\n```' : '', rec.doc ? '## Doc\n\n' + rec.doc : '', '## Transcript\n\n' + transcriptText(rec)].filter(Boolean).join('\n\n')
+  rec.finalCode ? '## Final code\n\n```' + (languages[rec.lang] ? rec.lang : '') + '\n' + rec.finalCode + '\n```' : '', rec.doc ? '## Doc\n\n' + rec.doc : '', '## Transcript\n\n' + transcriptText(rec)].filter(Boolean).join('\n\n')
   if (isNative) mac('save', { name: `Relay ${t.name} ${new Date(rec.created).toISOString().slice(0, 10)}.md`, text: md })
   else { const a = h('a', { href: URL.createObjectURL(new Blob([md], { type: 'text/markdown' })), download: 'relay-review.md' }); a.click() }
 }

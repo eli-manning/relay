@@ -1,3 +1,4 @@
+import { choices, codingLanguage } from './languages.js'
 // Setup: confirm or change the details, then start. The interviewer is live on the left; the choices are on the right.
 import { h, data, saveData, segmented, toggle, isMac, os } from './core.js'
 import { icon } from './icons.js'
@@ -21,7 +22,8 @@ export function closePreview() { preview?.dispose(); preview = null }
 export function setup(pre = {}) {
   const st = data.settings
   const s = { track: pre.track || st.lastTrack || 'behavioral', person: personId(pre.person || st.person), provider: st.provider, style: st.style || 'neutral', level: st.level || 'medium', coach: st.coach, company: data.profile.target, role: data.profile.role, job: data.profile.job || '', resume: data.profile.resume || '', extra: '', problem: null }
-  const kind = id => { const t = getTrack(id); Object.assign(s, { track: t.id, minutes: t.minutes, lang: t.lang, problem: null }) }
+  let preferred = codingLanguage(pre.lang || st.codeLanguage)
+  const kind = id => { const t = getTrack(id); Object.assign(s, { track: t.id, minutes: t.minutes, lang: t.lang === 'python' ? preferred : t.lang, problem: null }) }
   const forJob = (p, r) => {
     if (!p) return Object.assign(s, { positionId: null, roundId: null, company: data.profile.target, role: data.profile.role, job: data.profile.job || '', extra: '' })
     Object.assign(s, { positionId: p.id, company: p.company || '', role: p.role || '', job: p.job || data.profile.job || '', extra: p.notes || '', roundId: r?.id || null })
@@ -38,7 +40,7 @@ export function setup(pre = {}) {
   const cast = () => who.replaceChildren(...PEOPLE.map(([id, name]) => h('button.person', { 'data-person': id, title: name, 'aria-label': name, role: 'radio', 'aria-checked': String(s.person === id), onclick: () => person(id) }, h('img', { src: portraitURL(id), alt: '' }), h('span', name))))
   const person = id => { s.person = id; preview?.setPerson(id); cast(); draw() }
   const start = async () => {
-    Object.assign(st, { lastTrack: s.track, person: s.person, provider: s.provider, coach: s.coach, style: s.style, level: s.level }); saveData()
+    Object.assign(st, { lastTrack: s.track, codeLanguage: preferred, person: s.person, provider: s.provider, coach: s.coach, style: s.style, level: s.level }); saveData()
     s.positionLines = s.positionId && s.roundId ? positionBrief(await positionContext(s.positionId, s.roundId)) : []
     closePreview(); go('room', { setup: s })
   }
@@ -57,6 +59,7 @@ export function setup(pre = {}) {
       h('div.grid2', part('Difficulty', segmented([['easy', 'Easier'], ['medium', 'Standard'], ['hard', 'Harder']], s.level, v => { s.level = v }, 'Difficulty')),
         part('Length', select([...new Set([...LENGTHS, +s.minutes])].sort((a, b) => a - b).map(m => [m, m + ' minutes']), s.minutes, v => { s.minutes = +v; heading() }, { search: false }))),
       t.id === 'custom' ? part('Job posting', area(s.job, v => { s.job = v }, `Paste the posting. ${name} will ask what that team is likely to ask.`)) : null,
+      t.lang === 'python' ? part('Coding language', select(choices(isMac), s.lang, v => { preferred = s.lang = v }, { search: true, label: 'Coding language' })) : null,
       t.bank.length ? part('Question', select([['', `Let ${name} choose`], ...t.bank.map((b, k) => [k, b[0]])], s.problem ? t.bank.findIndex(b => b[0] === s.problem.title) : '', v => { s.problem = v === '' ? null : { title: t.bank[v][0], prompt: t.bank[v][1] } })) : null,
       h('label.option', h('span', h('b', 'Live coaching'), h('small', 'Short nudges on pace, filler words and long silences. Turn it off for the real thing.')), toggle(s.coach, v => { s.coach = v })),
       part('Voice from', h('div.apps', { role: 'radiogroup', 'aria-label': 'Voice from' }, Object.entries(providers).map(([k, v]) => h('button', { type: 'button', role: 'radio', 'data-provider': k, 'aria-checked': String(k === s.provider), onclick: () => { s.provider = k; draw() } }, h('b', v.name), h('small', { chat: 'Most natural', gemini: 'Basic' }[k] || 'Voice mode'))))),

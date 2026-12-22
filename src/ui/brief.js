@@ -1,3 +1,4 @@
+import { languages } from './languages.js'
 // What Relay hands the voice provider: the interviewer brief, and later the feedback request.
 import { data } from './core.js'
 
@@ -24,6 +25,8 @@ export function buildBrief(s, t, { folder, verifyFile, autoConnect = false, spea
   lines.push(s.coach
     ? 'This is coached practice. If I am silent or stuck for more than about a minute, gently ask a guiding question first; only give a bigger hint if I ask. Otherwise behave like a real interviewer.'
     : 'Behave exactly like a real interviewer: no hints unless I explicitly ask for one, and keep track of any you give.')
+  const language = languages[s.lang || t.lang] || languages.python
+  if (t.tools.includes('code')) lines.push(`I am using ${language.name}. Use it for snippets, examples and feedback. If I switch languages, follow my choice.`)
   lines.push(...t.brief(ctx).filter(Boolean))
   if (!t.tools.includes('code')) lines.push(`This round has no coding exercise. Keep to the ${t.name.toLowerCase()} the whole time, and only end it when I ask or time is up.`)
   if (s.positionLines?.length) lines.push(...s.positionLines)
@@ -31,7 +34,7 @@ export function buildBrief(s, t, { folder, verifyFile, autoConnect = false, spea
   if (folder) {
     lines.push(`You have a shared session folder: ${folder}. Use only that folder.` + (verifyFile ? ' First, read check.txt and write its exact contents into reply.txt to confirm access; if you cannot access files, say so once and carry on without them.' : ''))
     const parts = []
-    if (t.tools.includes('code')) parts.push(`my code is in ${s.lang === 'sql' ? 'solution.sql' : s.lang === 'javascript' ? 'solution.js' : 'solution.py'} (re-read it whenever I mention my code; never edit it)`)
+    if (t.tools.includes('code')) parts.push(`my code is in solution.${language.ext} (check language.txt for the current filename if I switch languages, re-read my solution when I mention it, and never edit it)`)
     if (t.tools.includes('doc')) parts.push('my written notes for you are in doc.md')
     if (t.tools.includes('board')) parts.push('my whiteboard is board.png with a text summary in board.txt')
     parts.push('a running transcript is in transcript.md')
@@ -64,7 +67,7 @@ export function feedbackPrompt(rec, t, transcriptText) {
   return [`You are an experienced interviewer and coach. Evaluate this ${t.name.toLowerCase()} mock interview fairly and specifically. Be honest but kind; the goal is to help me improve fast.`,
   `Rubric (score each 1–4: 1 = clear no-hire signal, 2 = leaning no, 3 = solid hire, 4 = exceptional):\n${rubric}`,
   `Measured on-device: pace ${m.wpm ?? '?'} wpm, ${m.fillers?.total ?? '?'} filler words, I spoke ${Math.round((m.talkShare || 0) * 100)}% of the time, longest silence ${Math.round(m.longestSilence || 0)} s.`,
-  rec.finalCode ? 'My final code:\n```\n' + rec.finalCode.slice(0, 8000) + '\n```' : '',
+  rec.finalCode ? 'My final code (' + (languages[rec.lang]?.name || 'language unspecified') + '):\n```\n' + rec.finalCode.slice(0, 8000) + '\n```' : '',
   rec.doc ? 'My written doc:\n' + rec.doc.slice(0, 6000) : '',
   rec.boardText ? 'My whiteboard:\n' + rec.boardText.slice(0, 3000) : '',
   'Transcript (speech-to-text, so expect small recognition errors):\n' + (transcriptText?.trim() ? transcriptText.slice(0, 60000) : '(none recorded — grade from the code, doc and whiteboard above and note that no transcript was captured)'),

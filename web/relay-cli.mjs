@@ -83,15 +83,15 @@ var TRACKS = [
     rubric: [R("restate", "Restating", "Plays the idea back accurately before using it"), R("questions", "Questions", "Asks sharp questions that close real gaps"), R("example", "Small examples", "Works tiny cases by hand to check understanding"), R("apply", "Applying", "Turns the new idea into working code quickly"), R("adapt", "Adapting", "Handles a changed rule calmly and says what changed"), R("aloud", "Thinking aloud", "Keeps the interviewer in the loop")],
     checks: [restate, clarify, example, C("adapt", "Said what changed when a rule changed", 0.75, /\b(so now|that changes|which means|that means|instead of|the difference is|now it)\b/i, "When a rule changes, say what changes in your code before editing."), tested, questionsBack],
     framework: ["Learn fast", ["Restate the concept in your own words", "Ask about the edge of the rule (what if\u2026?)", "Work a tiny example by hand", "Write the smallest code that uses it", "When corrected, say what changed, then fix"]],
-    phrases: ["Let me say that back to make sure I have it.", "What happens in the case where\u2026?", "Could I see a tiny example?", "What\u2019s the Python syntax for\u2026? (using the interviewer as a search engine is allowed)"],
+    phrases: ["Let me say that back to make sure I have it.", "What happens in the case where\u2026?", "Could I see a tiny example?", "What\u2019s the syntax for\u2026? (using the interviewer as a search engine is allowed)"],
     notes: "Restate it in your own words\u2026\n\nTerms:\nRules:\nTiny example:\nWhat I\u2019m unsure about:",
     brief: () => [
       "Spend about the first quarter on conversation: a short hello, why this role, and one past project. Ask one or two follow-ups about what I personally did and how I measured it. Then move to the technical part. Leave three minutes at the end for my questions.",
       "The technical part is a Learning interview: teach me something I have almost certainly never seen, then have me apply it. It tests how fast I absorb an idea, how I ask questions, and how I use it right away. It is not a LeetCode problem.",
       "Invent a small self-contained concept, such as a made-up query language, an unusual data model, or an unfamiliar protocol or algorithm. Set it in " + pick(["ship tracking", "sensor networks", "supply depots", "flight scheduling", "equipment maintenance", "satellite tasking", "warehouse robots", "train signalling"]) + ". Do not use a famous named algorithm.",
       "Teach it clearly in two or three complete pieces (not cryptic crumbs). For EACH piece: state the exact rule in plain English, give one tiny concrete numeric example and walk through its output, and put a clean sketch on the whiteboard if available. Only leave genuine edge cases open (like ties or ordering) for me to ask about.",
-      'Wait for me to confirm or ask questions before introducing the next piece. Do not jump ahead, invent a second concept, or add a new rule until we finish the current piece. When moving to application, state clearly what to do next (e.g., "Trace this 3-step example by hand" or "Write a Python function `foo(...)`").',
-      "Then ask four to six short questions that build on each other and get harder, mostly small pieces of Python. Never one giant problem. Later, change one rule explicitly and ask what changes.",
+      'Wait for me to confirm or ask questions before introducing the next piece. Do not jump ahead, invent a second concept, or add a new rule until we finish the current piece. When moving to application, state clearly what to do next (e.g., "Trace this 3-step example by hand" or "Write a function `foo(...)`").',
+      "Then ask four to six short questions that build on each other and get harder, mostly small pieces of code. Never one giant problem. Later, change one rule explicitly and ask what changes.",
       "Act as my search engine: answer any syntax or factual question plainly. Do not volunteer the approach."
     ],
     bank: []
@@ -154,7 +154,7 @@ var TRACKS = [
     framework: ["OOD", ["Use cases", "Core objects and their responsibilities", "Relationships", "Key methods", "Implement the heart", "Extend: what changes next?"]],
     phrases: ["Let me list the main use cases first.", "I\u2019ll keep this class small so changes stay local."],
     notes: "Use cases:\nClasses:\nRelationships:\nNext extension:",
-    brief: () => [opener, "Run an object-oriented design interview: " + pick(["a parking garage", "an elevator bank", "a library checkout system", "a vending machine", "a chess game", "a food delivery order flow"]) + ". Have me model it, implement the core in Python, then ask for one extension that tests the design."],
+    brief: () => [opener, "Run an object-oriented design interview: " + pick(["a parking garage", "an elevator bank", "a library checkout system", "a vending machine", "a chess game", "a food delivery order flow"]) + ". Have me model it, implement the core in my chosen language, then ask for one extension that tests the design."],
     bank: []
   },
   {
@@ -172,7 +172,7 @@ var TRACKS = [
     framework: ["Debug", ["Reproduce", "Read the code path", "Hypothesize", "Test the hypothesis cheaply", "Fix the cause", "Add a test that would have caught it"]],
     phrases: ["Let me reproduce it first.", "My hypothesis is\u2026 I\u2019ll check it by\u2026"],
     notes: "Symptom:\nHypotheses:\nRoot cause:\nTest to add:",
-    brief: () => [opener, "Write a 30\u201350 line Python function with two subtle bugs into snippet.py (or read it aloud if you cannot write files). Describe the symptom a user reported. Let me investigate. Answer questions about expected behavior."],
+    brief: () => [opener, "Write a 30\u201350 line function with two subtle bugs into snippet.txt (or read it aloud if you cannot write files). Describe the symptom a user reported. Let me investigate. Answer questions about expected behavior."],
     bank: []
   },
   {
@@ -219,7 +219,7 @@ var TRACKS = [
     name: "Data science & stats",
     icon: "\u03C3",
     minutes: 40,
-    blurb: "Experiments, statistics, metrics and modeling questions, with Python available.",
+    blurb: "Experiments, statistics, metrics and modeling questions, with a code editor available.",
     tools: ["code", "board", "notes"],
     lang: "python",
     phases: [["Warm-up", 0.1], ["Stats", 0.35], ["Experiment", 0.35], ["Wrap-up", 0.2]],
@@ -496,6 +496,38 @@ var TRACKS = [
 var track = (id) => TRACKS.find((t) => t.id === id) || TRACKS[0];
 var COMPETENCIES = ["Teamwork", "Conflict", "Failure", "Leadership", "Ambiguity", "Impact", "Prioritization", "Customer focus", "Learning fast", "Initiative", "Technical depth", "Feedback"];
 
+// src/ui/languages.js
+var rows = [
+  ["python", "Python", "py", "worker"],
+  ["javascript", "JavaScript", "js", "worker"],
+  ["typescript", "TypeScript", "ts", "worker"],
+  ["java", "Java", "java", "mac"],
+  ["cpp", "C++", "cpp", "mac"],
+  ["c", "C", "c", "mac"],
+  ["csharp", "C#", "cs", "mac"],
+  ["go", "Go", "go", "mac"],
+  ["rust", "Rust", "rs", "mac"],
+  ["swift", "Swift", "swift", "mac"],
+  ["kotlin", "Kotlin", "kt", "mac"],
+  ["ruby", "Ruby", "rb", "mac"],
+  ["php", "PHP", "php"],
+  ["dart", "Dart", "dart"],
+  ["scala", "Scala", "scala"],
+  ["r", "R", "r"],
+  ["lua", "Lua", "lua", "worker"],
+  ["bash", "Bash", "sh", "mac"],
+  ["perl", "Perl", "pl", "mac"],
+  ["objectivec", "Objective-C", "m", "mac"],
+  ["julia", "Julia", "jl"],
+  ["haskell", "Haskell", "hs"],
+  ["clojure", "Clojure", "clj"],
+  ["ocaml", "OCaml", "ml"],
+  ["fsharp", "F#", "fsx", "mac"],
+  ["groovy", "Groovy", "groovy"],
+  ["sql", "SQL", "sql", "worker"]
+];
+var languages = Object.fromEntries(rows.map(([id, name, ext, runner]) => [id, { name, ext, runner }]));
+
 // src/ui/locations.js
 var REGIONS = new Set("al ak az ar ca co ct de fl ga hi id il in ia ks ky me md ma mi mn ms mo mt ne nv nh nj nm ny nc nd oh ok or pa ri sc sd tn tx ut vt va wa wv wi wy dc uk us usa on bc qc ab nsw vic qld".split(" "));
 var NAMES = /* @__PURE__ */ new Set([
@@ -706,7 +738,7 @@ function feedbackPrompt(rec, t, transcriptText) {
     `Rubric (score each 1\u20134: 1 = clear no-hire signal, 2 = leaning no, 3 = solid hire, 4 = exceptional):
 ${rubric}`,
     `Measured on-device: pace ${m.wpm ?? "?"} wpm, ${m.fillers?.total ?? "?"} filler words, I spoke ${Math.round((m.talkShare || 0) * 100)}% of the time, longest silence ${Math.round(m.longestSilence || 0)} s.`,
-    rec.finalCode ? "My final code:\n```\n" + rec.finalCode.slice(0, 8e3) + "\n```" : "",
+    rec.finalCode ? "My final code (" + (languages[rec.lang]?.name || "language unspecified") + "):\n```\n" + rec.finalCode.slice(0, 8e3) + "\n```" : "",
     rec.doc ? "My written doc:\n" + rec.doc.slice(0, 6e3) : "",
     rec.boardText ? "My whiteboard:\n" + rec.boardText.slice(0, 3e3) : "",
     "Transcript (speech-to-text, so expect small recognition errors):\n" + (transcriptText?.trim() ? transcriptText.slice(0, 6e4) : "(none recorded \u2014 grade from the code, doc and whiteboard above and note that no transcript was captured)"),
@@ -995,10 +1027,16 @@ var package_default = {
     "build:mac": "./build.sh"
   },
   devDependencies: {
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-go": "^6.0.1",
+    "@codemirror/lang-java": "^6.0.3",
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-php": "^6.0.2",
     "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/lang-rust": "^6.0.2",
     "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/legacy-modes": "^6.5.5",
     "@codemirror/theme-one-dark": "^6.1.3",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
@@ -1011,6 +1049,7 @@ var package_default = {
     "electron-builder": "^26.18.0",
     "electron-updater": "^6.8.11",
     esbuild: "^0.28.2",
+    fengari: "^0.1.5",
     meshoptimizer: "^1.3.0",
     "perfect-freehand": "^1.2.3",
     "playwright-core": "1.48",
@@ -1018,6 +1057,7 @@ var package_default = {
     "qrcode-generator": "^2.0.4",
     sharp: "^0.35.6",
     "sql.js": "^1.17.0",
+    sucrase: "^3.35.1",
     three: "^0.187.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"

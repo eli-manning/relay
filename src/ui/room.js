@@ -6,7 +6,9 @@ import { buildBrief } from './brief.js'
 import { analyze, words } from './analyze.js'
 import { Board, toolbar, describe, blankState } from './board.js'
 import { connect } from './sync.js'
-import { run as runCode, stop as stopCode, testHarness, TESTS, SQL_SCHEMA } from './runners.js'
+import { run as runCode, stop as stopCode, SQL_SCHEMA } from './runners.js'
+import { stub, program, hasTests, testResult } from './problems.js'
+import { languages, choices, canRun, codingLanguage } from './languages.js'
 import { makeEditor } from './editor.js'
 import { Face, PEOPLE } from '../face.js'
 import { personId, voiceFor } from '../people.js'
@@ -43,6 +45,7 @@ export async function openRoom(setup, { resume = null, onEnd }) {
   setup.person = personId(setup.person)
   setup.voice = voiceFor(data.settings, setup.provider, setup.person)
   const t = getTrack(setup.track)
+  if (t.lang) setup.lang = t.lang === 'sql' ? 'sql' : codingLanguage(setup.lang || data.settings.codeLanguage)
   const rec = resume || {
     id: uid(), track: t.id, title: t.name, created: Date.now(), setup, seconds: 0, started: null,
     transcript: [], nudges: [], checks: {}, hints: 0, runs: 0, tests: null, codeTimeline: [], code: starter(setup, t), doc: '', notes: t.notes || '', board: blankState(t.boardTemplate || 'blank'), events: [],
@@ -55,8 +58,7 @@ export async function openRoom(setup, { resume = null, onEnd }) {
 
 function starter(s, t) {
   if (t.lang === 'sql') return '-- Practice database (SQLite). Tables:\n' + SQL_SCHEMA.split('\n').map(l => '-- ' + l).join('\n') + '\n\nSELECT * FROM orders LIMIT 5;\n'
-  if (s.problem && TESTS[s.problem.title]) return TESTS[s.problem.title].sig + '\n    pass\n'
-  return ''
+  return stub(s.problem?.title, s.lang || t.lang)
 }
 
 // ───────────── layout ─────────────
@@ -101,8 +103,8 @@ function render() {
       ),
       h('main.work',
         h('nav.tabs', h('div.tabset', tabs.map(id => h('button.tab', { 'data-tab': id, onclick: () => showTab(id) }, { code: t.lang === 'sql' ? 'SQL' : 'Code', board: 'Whiteboard', doc: 'Shared doc', notes: 'Private notes' }[id]))), h('span.spacer'), h('small#saveState'),
-          tabs.includes('code') ? h('div.codetools#codetools', dropdown([['python', 'Python'], ['javascript', 'JavaScript']], setup.lang || t.lang, v => setLang(v), { small: true, id: 'lang', hidden: t.lang === 'sql', search: false }),
-            setup.problem && TESTS[setup.problem.title] ? h('button.quiet', { onclick: () => execute(true) }, 'Run tests') : null,
+          tabs.includes('code') ? h('div.codetools#codetools', dropdown(choices(isMac), setup.lang || t.lang, v => setLang(v), { small: true, id: 'lang', hidden: t.lang === 'sql', search: true, label: 'Coding language' }),
+            setup.problem ? h('button.quiet#testBtn', { onclick: () => execute(true) }, 'Run tests') : null,
             h('button.primary#runBtn', { onclick: () => execute(false) }, 'Run')) : null),
         tabs.includes('code') ? h('section.pane#pane-code',
           h('div.editor#editor'),
@@ -138,7 +140,7 @@ function render() {
   R.offNative = bus.on('native', ({ op, text }) => nativeEvent(op, text))
   if (host === 'desktop') mac('voiceState')
   // Editors
-  if (t.tools.includes('code')) { R.ed = makeEditor($('#editor'), { lang: setup.lang || t.lang, value: rec.code, onChange: () => { rec.code = R.ed.get(); R.lastEdit = Date.now(); share('code') } }) }
+  if (t.tools.includes('code')) { R.ed = makeEditor($('#editor'), { lang: setup.lang || t.lang, value: rec.code, onChange: () => { rec.tests = null; rec.code = R.ed.get(); R.lastEdit = Date.now(); share('code') } }) }
   if (t.tools.includes('doc')) { R.docEd = makeEditor($('#doc'), { lang: 'markdown', value: rec.doc || '# ' + t.name + '\n\n', onChange: () => { rec.doc = R.docEd.get(); R.lastEdit = Date.now(); share('doc') } }) }
   // Board + sync hub
   R.sync = connect({
@@ -151,6 +153,7 @@ function render() {
     R.board.load(rec.board); window.__relayBoard = R.board
     R.bar = toolbar(R.board, h); $('#boardbarSlot').replaceWith(R.bar)
   }
+  if (R.ed) updateRunner()
   showTab(t.tools[0])
   for (const c of Object.keys(rec.checks)) tick(c)
   R.loop = setInterval(loop, 250)
@@ -177,15 +180,54 @@ function consoleTab(which) {
   $('#insertSnip').hidden = which !== 'snip' || !R.snippet
 }
 function insertSnippet() { R.ed.insert(R.snippet + '\n'); toast('Snippet inserted') }
-function setLang(l) { R.setup.lang = l; R.ed.setLang(l) }
-
+function updateRunner() {
+  const lang = R.setup.lang, runnable = canRun(lang, isMac)
+  $('#runBtn').hidden = !runnable
+  if ($('#testBtn')) $('#testBtn').hidden = !runnable || !hasTests(R.setup.problem?.title,lang)
+  R.output = runnable ? '' : languages[lang].name + ' is editor only here. You can still share your solution and get feedback.'
+  consoleTab('out')
+}
+function setLang(lang) {
+  if (lang === R.setup.lang || R.busy) return
+  const {rec, setup} = R
+  snapshotCode()
+  ;(rec.drafts ||= {})[setup.lang] = R.ed.get()
+  stopCode(setup.lang)
+  rec.tests = null
+  setup.lang = data.settings.codeLanguage = lang
+  rec.setup = setup
+  saveData()
+  rec.code = rec.drafts[lang] ?? starter(setup, R.t)
+  R.ed.setLang(lang, rec.code)
+  share('code', true)
+  updateRunner()
+  saveLive()
+}
 async function execute(tests) {
-  const lang = R.setup.lang || R.t.lang || 'python'
-  R.rec.runs++; R.out = 'Running…'; $('#out').textContent = 'Running…'; consoleTab('out')
+  const room = R, lang = R.setup.lang, title = R.setup.problem?.title
+  if (room.busy || !canRun(lang,isMac)) return
+  room.busy = true
+  for (const el of $$('#codetools button')) el.disabled = true
+  room.rec.runs++; room.output = 'Running…'; consoleTab('out')
   log('run')
-  const out = await runCode(lang, R.ed.get() + (tests ? testHarness(R.setup.problem.title) : ''))
-  R.output = out; consoleTab('out')
-  if (tests) { const m = out.match(/(\d+) of (\d+) passed/); if (m) { R.rec.tests = { pass: +m[1], total: +m[2] }; log('tests', m[0]) } }
+  const code = room.ed.get()
+  try {
+    const out = await runCode(lang, program(code,title,lang,tests))
+    if (room !== R) return
+    const result = tests ? testResult(out,title) : {text:out}
+    room.output = result.text
+    if (tests && code === room.ed.get()) {
+      room.rec.tests = result.scores || null
+      if (result.scores) log('tests', result.scores.pass+' of '+result.scores.total+' passed')
+    }
+  } catch (err) { room.output = String(err) }
+  finally {
+    room.busy = false
+    if (room === R) {
+      for (const el of $$('#codetools button')) el.disabled = false
+      consoleTab('out')
+    }
+  }
 }
 
 // ───────────── connecting ─────────────
@@ -527,9 +569,12 @@ function share(what, now = false) {
   if (!R.folder && what !== 'board') return
   clearTimeout(timers[what])
   timers[what] = setTimeout(() => {
-    if (!R.folder) return
-    const ext = { python: 'py', javascript: 'js', sql: 'sql' }[R.setup.lang || R.t.lang] || 'txt'
-    if (what === 'code' && R.ed) mac('write', { name: 'solution.' + ext, text: R.ed.get() })
+    if (!R?.folder) return
+    if (what === 'code' && R.ed) {
+      const lang = languages[R.setup.lang], name = 'solution.' + lang.ext
+      mac('write', { name, text: R.ed.get() })
+      mac('write', { name: 'language.txt', text: lang.name + ' — ' + name })
+    }
     if (what === 'doc' && R.docEd) mac('write', { name: 'doc.md', text: R.docEd.get() })
     if (what === 'board' && R.board) { mac('writeb64', { name: 'board.png', b64: R.board.snapshot(1).split(',')[1], ocr: true }); mac('write', { name: 'board.txt', text: describe(R.board.state) }) }
     if (what === 'transcript') mac('write', { name: 'transcript.md', text: transcriptText(R.rec) })
@@ -544,7 +589,7 @@ export function transcriptText(rec) {
 
 // ───────────── ending ─────────────
 function log(kind, detail) { R.rec.events.push({ at: Math.round(R.elapsed), kind, detail }) }
-function snapshotCode() { if (R.ed) { const c = R.ed.get(), last = R.rec.codeTimeline.at(-1); if (!last || last.code !== c) R.rec.codeTimeline.push({ at: Math.round(R.elapsed), code: c }) } }
+function snapshotCode() { if (R.ed) { const c = R.ed.get(), last = R.rec.codeTimeline.at(-1); if (!last || last.code !== c || last.lang !== R.setup.lang) R.rec.codeTimeline.push({ at: Math.round(R.elapsed), lang: R.setup.lang, code: c }) } }
 setInterval(() => { if (R?.running) snapshotCode() }, 15000)
 
 function saveLive() { if (!R) return; R.rec.seconds = R.elapsed; snapshotCode(); store.put('live', { setup: R.setup, rec: R.rec }) }
@@ -576,7 +621,8 @@ function teardown() {
   if (R.transcribing && isMac) mac('transcribe', 'off')
   R.listener?.stop(true); R.listener?.w?.terminate()
   if (R.folder) mac('off')
-  stopCode('python')
+  stopCode(R.setup.lang)
+  Object.values(timers).forEach(clearTimeout)
   window.onbeforeunload = null
 }
 function leave() {
