@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 E=node_modules/.bin/esbuild
 rm -rf web/js
+$E src/ui/ts-worker.js src/ui/lua-worker.js --bundle --define:process=undefined --define:process.env.FENGARICONF=undefined --minify --outdir=web/js --log-level=warning
 $E src/ui/main.js src/ui/pad.js --bundle --entry-names=[name] --format=esm --splitting --minify --outdir=web/js --chunk-names=c-[hash] --log-level=warning &
 $E src/cast/worker.js --bundle --format=esm --minify --outfile=web/js/cast-worker.js --log-level=warning &
 $E src/ui/whisper-worker.js --bundle --format=esm --minify --outfile=web/js/whisper-worker.js --log-level=error &
