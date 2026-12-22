@@ -10,7 +10,7 @@ const root = path.join(__dirname, '..')
 ;(async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-desktop-'))
   const env = { ...process.env, RELAY_DATA: path.join(tmp, 'data'), RELAY_SESSIONS: path.join(tmp, 'sessions'), CODEX_HOME: path.join(tmp, 'codex'), RELAY_PAD_PORT: '47813', RELAY_HIDDEN: '1', RELAY_TEST_MIC: path.join(__dirname, 'speech.wav'),
-    RELAY_VOICE_URL: 'data:text/html,<title>voice</title><audio src="{base}/test-voice.wav" autoplay loop></audio>' }
+    RELAY_VOICE_URL: 'data:text/html,<title>voice</title><audio src="{base}/test-voice.wav" autoplay onended="setTimeout(()=>this.play(),9000)"></audio>' }
   fs.copyFileSync(path.join(__dirname, 'interviewer.wav'), path.join(root, 'web', 'test-voice.wav'))
   // Reuse an already downloaded speech model instead of fetching it again.
   const models = process.env.RELAY_MODELS || path.join(require('./paths.cjs').support, 'models')
