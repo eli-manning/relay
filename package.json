@@ -1,0 +1,134 @@
+{
+  "name": "relay",
+  "productName": "Relay",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Mock interviews with a lifelike interviewer, live coaching, a shared whiteboard and graded reviews.",
+  "author": "Eli Manning",
+  "license": "MIT",
+  "repository": "github:eli-manning/relay",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "bundle": "./bundle.sh",
+    "test": "tests/run.sh",
+    "desktop": "./bundle.sh && electron .",
+    "dist:linux": "./bundle.sh && electron-builder --linux",
+    "dist:win": "./bundle.sh && electron-builder --win",
+    "build:mac": "./build.sh"
+  },
+  "devDependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@huggingface/transformers": "^4.3.2",
+    "codemirror": "^6.0.2",
+    "d3-geo": "^3.1.2",
+    "draco3dgltf": "^1.5.9",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^1.3.0",
+    "perfect-freehand": "^1.2.3",
+    "playwright-core": "1.48",
+    "pyodide": "^0.27.7",
+    "qrcode-generator": "^2.0.4",
+    "sharp": "^0.35.6",
+    "sql.js": "^1.17.0",
+    "three": "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "build": {
+    "appId": "com.elimanning.relay",
+    "productName": "Relay",
+    "copyright": "Eli Manning",
+    "directories": {
+      "output": "build/desktop"
+    },
+    "files": [
+      "desktop/main.cjs",
+      "desktop/preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "web",
+        "to": "web",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "asar": true,
+    "compression": "normal",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/icon.png",
+      "artifactName": "Relay-${version}-Windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Relay",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "desktop/icon.png",
+      "category": "Education",
+      "synopsis": "Mock interview practice",
+      "artifactName": "Relay-${version}-Linux-${arch}.${ext}",
+      "executableName": "relay-interview",
+      "maintainer": "Eli Manning"
+    },
+    "deb": {
+      "packageName": "relay-interview",
+      "depends": [
+        "libgtk-3-0",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2 | libasound2t64"
+      ]
+    }
+  }
+}

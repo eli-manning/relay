@@ -1,0 +1,7 @@
+node_modules/
+build/
+.DS_Store
+desktop/main.cjs
+web/ort/
+__pycache__/
+cast-src/

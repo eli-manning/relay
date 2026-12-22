@@ -1,0 +1,70 @@
+# Builds and tests the Windows and Linux desktop app on real Windows and Linux machines.
+# Runs when started by hand (Actions → Desktop → Run workflow) or for a v* tag. A tag also adds the installers
+# to that tag's draft release.
+name: Desktop
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Browser for the UI tests
+        run: npx playwright-core install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - name: Linux display
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y xvfb
+      - name: Speech model cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.os == 'Windows' && '~\AppData\Roaming\Relay\models' || '~/.config/Relay/models' }}
+          key: whisper-base-en-v1
+      - name: Tests
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} tests/run.sh
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: npx electron-builder --linux AppImage deb --x64 --publish never
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: npx electron-builder --win nsis zip --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Relay-${{ runner.os }}
+          path: |
+            build/desktop/*.AppImage
+            build/desktop/*.deb
+            build/desktop/*.exe
+            build/desktop/*.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Add to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Relay ${GITHUB_REF_NAME#v}" --notes "" || true
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" build/desktop/*.AppImage build/desktop/*.deb build/desktop/*.exe build/desktop/*.zip --clobber
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-output-${{ runner.os }}
+          path: ${{ runner.temp }}/relay-*
+          if-no-files-found: ignore

@@ -1,0 +1,46 @@
+const { chromium } = require('playwright-core'), exe = require('./paths.cjs').chromium
+const assert = require('node:assert/strict')
+;(async () => {
+  const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
+  try {
+    const p = await browser.newPage({ viewport: { width: 1370, height: 890 } })
+    p.setDefaultTimeout(20000)
+    const errors = []
+    p.on('pageerror', (e) => {
+      console.log(e)
+      errors.push(e)
+    })
+    p.on('console', (m) => {
+      if (['error', 'warning'].includes(m.type())) console.log(m.text().slice(0, 200))
+    })
+    await p.goto('http://127.0.0.1:8742/')
+    await p.click('[data-go=new]')
+    await p.click('[data-track=behavioral]')
+    assert.equal(await p.locator('.person').count(), 5)
+    for (const id of ['owen', 'ada', 'taro', 'alex', 'lena', 'owen']) {
+      await p.click('.person[aria-label="' + id[0].toUpperCase() + id.slice(1) + '"]')
+      await p.waitForSelector('canvas[data-person=' + id + ']')
+      console.log(id, await p.locator('#castVoice').textContent())
+      await p.waitForTimeout(600)
+      if (process.argv[2]) await p.screenshot({ path: process.argv[2] + '/setup-' + id + '.png' })
+    }
+    const pick = async (id, name) => {
+      await p.click('#' + id + ' button')
+      await p.getByRole('option', { name, exact: false }).first().click()
+    }
+    await pick('castVoice', 'Cove')
+    await p.click('[data-provider=claude]')
+    assert.equal(await p.locator('#castVoice').textContent(), 'Mellow')
+    await p.click('[data-provider=gemini]')
+    assert.equal(await p.locator('#castVoice').textContent(), 'Arlo')
+    await p.click('[data-provider=chat]')
+    assert.equal(await p.locator('#castVoice').textContent(), 'Cove')
+    await p.click('[data-enter]')
+    await p.waitForSelector('#stage canvas[data-person=owen]')
+    assert.match(await p.locator('#looknote').textContent(), /Cove/)
+    assert.equal(errors.length, 0)
+    console.log('Cast test passed')
+  } finally {
+    await browser.close()
+  }
+})()
