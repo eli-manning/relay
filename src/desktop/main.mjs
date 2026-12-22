@@ -8,6 +8,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { createHost } from '../host.mjs'
 import { supportDir } from '../paths.mjs'
+import { createUpdater } from './updater.mjs'
 
 const WEB = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'web')
 const PROVIDERS = { chat: 'https://chatgpt.com/', claude: 'https://claude.ai/new', gemini: 'https://gemini.google.com/app' }
@@ -27,7 +28,7 @@ if (process.env.RELAY_TEST_MIC) { app.commandLine.appendSwitch('use-fake-device-
 const HIDDEN = process.env.RELAY_HIDDEN === '1'
 if (HIDDEN && process.platform === 'darwin') app.dock?.hide()
 
-let win = null, voice = null, server = null, base = '', host = null, audioMode = 'window'
+let win = null, voice = null, server = null, base = '', host = null, audioMode = 'window', updater = null
 
 function startServer() {
   return new Promise((resolve, reject) => {
@@ -61,7 +62,7 @@ function openVoice(provider) {
 async function main() {
   await app.whenReady()
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Relay', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: 'Relay', submenu: [{ label: 'Check for Updates…', click: () => { emit('showUpdates'); updater?.check() } }, { type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'quit' }] },
     { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
   ]))
   let port
@@ -106,12 +107,17 @@ async function main() {
     cliSource: path.join(WEB, 'relay-cli.mjs'),
     runtime: process.env.APPIMAGE || process.execPath,
   })
+  updater = createUpdater(emit)
   ipcMain.on('relay:op', (e, msg) => {
     if (e.senderFrame !== win?.webContents.mainFrame || !e.senderFrame.url.startsWith(origin + '/')) return
     const { op, text = '' } = msg || {}
     if (op === 'open') return openVoice(text)
     if (op === 'audioMode') { audioMode = text === 'system' ? 'system' : 'window'; return }
     if (op === 'theme') { nativeTheme.themeSource = ['light', 'dark'].includes(text) ? text : 'system'; return }
+    if (op === 'updateStart') return updater.start(text === 'on')
+    if (op === 'updateAuto') return updater.setAuto(text === 'on')
+    if (op === 'updateCheck') return updater.check()
+    if (op === 'updateInstall') return updater.install()
     if (op === 'voiceState') return emit(voice && !voice.isDestroyed() ? 'voiceOpen' : 'voiceClosed', voice?.provider || '')
     host.op(op, text)
   })

@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -43,7 +43,14 @@ jobs:
         run: npx electron-builder --linux AppImage deb --x64 --publish never
       - name: Package (Windows)
         if: runner.os == 'Windows'
-        run: npx electron-builder --win nsis zip --x64 --publish never
+        run: npx electron-builder --win nsis --x64 --publish never
+      # Install what was just built, offer it a newer one, and check that it really replaces itself.
+      - name: Update test
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          npx electron-builder ${{ runner.os == 'Linux' && '--linux AppImage' || '--win nsis' }} --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=build/next
+          ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node tests/desktop-update.cjs build/desktop build/next
       - uses: actions/upload-artifact@v4
         with:
           name: Relay-${{ runner.os }}
@@ -51,7 +58,8 @@ jobs:
             build/desktop/*.AppImage
             build/desktop/*.deb
             build/desktop/*.exe
-            build/desktop/*.zip
+            build/desktop/latest*.yml
+            build/desktop/*.blockmap
           if-no-files-found: error
           retention-days: 14
       - name: Add to the release
@@ -61,7 +69,7 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Relay ${GITHUB_REF_NAME#v}" --notes "" || true
           shopt -s nullglob
-          gh release upload "$GITHUB_REF_NAME" build/desktop/*.AppImage build/desktop/*.deb build/desktop/*.exe build/desktop/*.zip --clobber
+          gh release upload "$GITHUB_REF_NAME" build/desktop/*.AppImage build/desktop/*.deb build/desktop/*.exe build/desktop/latest*.yml build/desktop/*.blockmap --clobber
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

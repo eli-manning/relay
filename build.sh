@@ -11,7 +11,7 @@ if otool -L "$NODE" | tail -n +2 | grep -qvE '/System/|/usr/lib/'; then echo "$N
 file "$NODE" | grep -q "$ARCH" || { echo "$NODE is not built for $ARCH"; exit 1; }
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 ./bundle.sh & js=$!
-swiftc -O -swift-version 5 -target "$ARCH-apple-macos14.4" native/main.swift native/AudioTap.swift native/Transcriber.swift native/VoiceStart.swift -o "$APP/Contents/MacOS/Relay" & sw=$!
+swiftc -O -swift-version 5 -target "$ARCH-apple-macos14.4" native/main.swift native/AudioTap.swift native/Transcriber.swift native/VoiceStart.swift native/Updater.swift -o "$APP/Contents/MacOS/Relay" & sw=$!
 wait $js; wait $sw
 cp native/bundle/Info.plist "$APP/Contents/"
 rsync -a --delete web/ "$APP/Contents/Resources/"

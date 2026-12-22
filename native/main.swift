@@ -50,48 +50,26 @@ final class Relay: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
     try? "#!/bin/sh\nexec \"\(nodePath)\" \"\(cliPath)\" \"$@\"\n".write(toFile: shimPath, atomically: true, encoding: .utf8)
     chmod(shimPath, 0o755)
   }
-  /// Add Relay to an AI app's MCP settings (only when the user clicks "Add for me").
-  func installMcp(_ app: String) {
-    let home = FileManager.default.homeDirectoryForCurrentUser
-    do {
-      if app == "claude" {
-        let url = home.appendingPathComponent("Library/Application Support/Claude/claude_desktop_config.json")
-        var config = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any] ?? [:]
-        var servers = config["mcpServers"] as? [String: Any] ?? [:]
-        servers["relay"] = ["command": nodePath, "args": [cliPath, "mcp"]]
-        config["mcpServers"] = servers
-        if FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.copyItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent("claude_desktop_config.backup-\(Int(Date().timeIntervalSince1970)).json")) }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys]).write(to: url)
-        emit("mcpInstalled", "Added to Claude. Quit and reopen Claude to use it.")
-      } else if app == "gemini" || app == "antigravity" {
-        // Gemini CLI reads ~/.gemini/settings.json; Antigravity reads ~/.gemini/config/mcp_config.json. Both use mcpServers.
-        let url = home.appendingPathComponent(app == "gemini" ? ".gemini/settings.json" : ".gemini/config/mcp_config.json")
-        var config = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any] ?? [:]
-        var servers = config["mcpServers"] as? [String: Any] ?? [:]
-        servers["relay"] = ["command": nodePath, "args": [cliPath, "mcp"]]
-        config["mcpServers"] = servers
-        if FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.copyItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".backup-\(Int(Date().timeIntervalSince1970)).json")) }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]).write(to: url)
-        emit("mcpInstalled", app == "gemini" ? "Added to Gemini CLI. Start a new Gemini session to use it." : "Added to Antigravity. Restart Antigravity to use it.")
-      } else if app == "codex" {
-        let url = home.appendingPathComponent(".codex/config.toml")
-        var text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
-        if text.contains("[mcp_servers.relay]") { emit("mcpInstalled", "Codex already has Relay."); return }
-        text += (text.isEmpty || text.hasSuffix("\n") ? "" : "\n") + "\n[mcp_servers.relay]\ncommand = \"\(nodePath)\"\nargs = [\"\(cliPath)\", \"mcp\"]\n"
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-        emit("mcpInstalled", "Added to Codex. Restart Codex to use it.")
-      }
-    } catch { emit("error", "Couldn’t update the settings: \(error.localizedDescription)") }
+  /// Everything about AI apps lives in `relay connect` (src/connect.mjs), so the Mac, Windows and Linux do the same thing.
+  func cli(_ args: [String], _ done: @escaping (Bool, String) -> Void) {
+    let p = Process(), out = Pipe(), err = Pipe()
+    p.executableURL = URL(fileURLWithPath: nodePath); p.arguments = [cliPath] + args; p.standardOutput = out; p.standardError = err
+    DispatchQueue.global(qos: .userInitiated).async {
+      do { try p.run() } catch { return DispatchQueue.main.async { done(false, error.localizedDescription) } }
+      let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self), bad = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+      p.waitUntilExit(); let ok = p.terminationStatus == 0
+      DispatchQueue.main.async { done(ok, (ok ? text : bad).trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
   }
+  func aiStatus() { cli(["connect", "--status", "--json"]) { [weak self] ok, text in self?.emit(ok ? "aiStatus" : "error", text) } }
   /// RELAY_DATA points a test copy at its own folder, the same variable the local server reads.
   let support = ProcessInfo.processInfo.environment["RELAY_DATA"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Relay")
 
+  lazy var updater = Updater(folder: support) { [weak self] state in self?.emit("update", state) }
+
   func applicationDidFinishLaunching(_ n: Notification) {
     let menu = NSMenu(), a = menu.addItem(withTitle: "Relay", action: nil, keyEquivalent: ""), b = menu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "")
-    a.submenu = NSMenu(); a.submenu?.addItem(withTitle: "Quit Relay", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    a.submenu = NSMenu(); a.submenu?.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: ""); a.submenu?.addItem(.separator()); a.submenu?.addItem(withTitle: "Quit Relay", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     let edit = NSMenu(title: "Edit"); b.submenu = edit
     for (name, key, sel) in [("Undo", "z", "undo:"), ("Redo", "Z", "redo:"), ("Cut", "x", "cut:"), ("Copy", "c", "copy:"), ("Paste", "v", "paste:"), ("Select All", "a", "selectAll:")] { edit.addItem(withTitle: name, action: Selector(sel), keyEquivalent: key) }
     NSApp.mainMenu = menu
@@ -160,7 +138,9 @@ final class Relay: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
     web.evaluateJavaScript("document.documentElement.classList.toggle('full', \(on))", completionHandler: nil)
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-  func applicationWillTerminate(_ n: Notification) { stopListening(); transcriber.stop(); if server.isRunning { server.terminate() } }
+  func applicationWillTerminate(_ n: Notification) { stopListening(); transcriber.stop(); if server.isRunning { server.terminate() }; updater.quitting() }
+
+  @objc func checkForUpdates() { emit("showUpdates"); updater.check(asked: true) }
 
   func emit(_ name: String, _ data: String = "") {
     let encoded = try! JSONEncoder().encode([name, data])
@@ -250,10 +230,15 @@ final class Relay: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMe
     case "save":
       let o = json(text); let p = NSSavePanel(); p.nameFieldStringValue = o["name"] as? String ?? "Relay.txt"
       if p.runModal() == .OK, let u = p.url { try? (o["text"] as? String ?? "").write(to: u, atomically: true, encoding: .utf8) }
-    case "cliInfo":
-      let info = try? JSONSerialization.data(withJSONObject: ["node": nodePath, "cli": cliPath, "shim": shimPath])
-      emit("cliInfo", String(decoding: info ?? Data(), as: UTF8.self))
-    case "installMcp": installMcp(text)
+    case "aiStatus": aiStatus()
+    case "aiConnect":
+      let ids = text.split(separator: " ").map(String.init).filter { $0.range(of: #"^[a-z-]{1,20}$"#, options: .regularExpression) != nil }
+      cli(["connect"] + ids + ["--json"]) { [weak self] ok, text in self?.emit(ok ? "aiConnected" : "error", text); self?.aiStatus() }
+    case "aiCommand": cli(["install-command"]) { [weak self] ok, text in self?.emit(ok ? "aiCommand" : "error", text); self?.aiStatus() }
+    case "updateStart": updater.start(auto: text == "on")
+    case "updateAuto": updater.setAuto(text == "on")
+    case "updateCheck": updater.check(asked: true)
+    case "updateInstall": updater.install(reopen: true)
     case "folder": makeFolder(text)
     case "write":
       let o = json(text)
