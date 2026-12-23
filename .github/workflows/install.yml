@@ -21,6 +21,12 @@ jobs:
         run: if sh < install.sh; then exit 1; else echo refused; fi
       - name: Updating a closed copy
         run: pkill -f '^/Applications/Relay.app/Contents/MacOS/'; sleep 3; RELAY_NO_OPEN=1 sh < install.sh
+  homebrew:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - run: brew install eli-manning/tap/relay-interview
+      - run: codesign --verify --deep --strict /Applications/Relay.app && defaults read /Applications/Relay.app/Contents/Info CFBundleShortVersionString
   linux:
     strategy:
       fail-fast: false
