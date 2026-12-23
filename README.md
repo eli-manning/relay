@@ -16,7 +16,29 @@ An interviewer talks with you using the voice mode of an app you already have: C
 | **Windows** | `Relay-…-Windows-x64.exe` | SmartScreen may say it doesn't recognize the app. Click **More info**, then **Run anyway**. |
 | **Linux** | `.deb` or `.AppImage` | On Ubuntu 24.04 or later, use the `.deb`. |
 
-Only download Relay from this page. After that it keeps itself up to date: new versions download in the background and install when you restart it. You can turn that off in **Settings → Updates**.
+### Or install it with one command
+
+**Mac or Linux**, in Terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eli-manning/relay/main/install.sh | sh
+```
+
+**Windows**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/eli-manning/relay/main/install.ps1 | iex
+```
+
+**Homebrew**, on a Mac:
+
+```bash
+brew install eli-manning/tap/relay-interview
+```
+
+The first two download the latest release, check it, install it and, on a Mac or Windows, open it. Installed this way, Relay usually opens without the warnings in the table above. With Homebrew, macOS still asks you to click **Open Anyway** the first time. You can read [install.sh](install.sh) and [install.ps1](install.ps1) before you run them.
+
+Only download Relay from this page or with these commands. After that it keeps itself up to date: new versions download in the background and install when you restart it. You can turn that off in **Settings → Updates**.
 
 ## Coding interviews
 
