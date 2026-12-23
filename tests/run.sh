@@ -18,6 +18,7 @@ start() { local n=$1; shift; while [ -n "${CI:-}" ] && [ "$(jobs -rp | wc -l)" -
 finish() { for i in "${!pids[@]}"; do if wait "${pids[$i]}" && ! grep -qE 'FAIL|pageerror' "$out/${names[$i]}.log"; then echo "ok   ${names[$i]}: $(tail -1 "$out/${names[$i]}.log")"; else bad=1; echo "FAIL ${names[$i]}"; tail -20 "$out/${names[$i]}.log"; fi; done; pids=(); names=(); }
 start convo node tests/convo.mjs
 start brief node tests/brief.mjs
+start host node tests/host.mjs
 start mcp node tests/mcp.cjs
 start connect node tests/connect.cjs
 start languages node tests/languages.cjs

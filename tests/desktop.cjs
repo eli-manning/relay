@@ -55,8 +55,8 @@ const root = path.join(__dirname, '..')
     result.files = fs.readdirSync(dir).sort().join(' ')
     result.boardItems = await p.evaluate(() => window.__relayBoard?.state.pages.reduce((n, pg) => n + pg.items.length, 0))
     result.transcriptFile = fs.existsSync(path.join(dir, 'transcript.md')) && fs.readFileSync(path.join(dir, 'transcript.md'), 'utf8').slice(0, 160)
-    // End and check storage went through the host
-    await p.click('#startBtn'); await p.waitForTimeout(1500)
+    // End and check storage went through the host, and that the review of it opens
+    await p.click('#startBtn'); await p.waitForTimeout(1500); result.review = await p.evaluate(() => /interview is gone/i.test(document.querySelector('#view').textContent) ? 'GONE' : document.querySelector('#view').dataset.page)
     result.dataFiles = fs.readdirSync(env.RELAY_DATA).sort().join(' ')
     const saved = JSON.parse(fs.readFileSync(path.join(env.RELAY_DATA, 'data.json'), 'utf8'))
     result.sessions = saved.sessions.length
@@ -69,7 +69,7 @@ const root = path.join(__dirname, '..')
   } catch (e) { result.error = e.message.split('\n')[0]; try { await app.windows()[0].screenshot({ path: path.join(tmp, 'fail.png') }); result.state = await app.windows()[0].evaluate(() => document.querySelector('#linkState')?.textContent + ' / ' + document.querySelector('#transBtn')?.textContent); result.voice = await Promise.all(app.windows().map(w => w.evaluate(() => { const a = document.querySelector('audio'); return a ? `audio paused=${a.paused} t=${a.currentTime} err=${a.error?.code}` : location.href.slice(0, 40) }))) } catch { } } finally { await app.close().catch(() => { }); fs.rmSync(path.join(root, 'web', 'test-voice.wav'), { force: true }) }
   for (const [k, v] of Object.entries(result)) console.log(k + ':', typeof v === 'string' ? v.replace(/\n/g, ' ⏎ ') : v)
   const ok = result.host && result.windows >= 2 && /Hearing/.test(result.linked || '') && /public API|take a minute/i.test(result.captions || '') && /clarifying/i.test(result.captions || '') &&
-    /board\.png/.test(result.files || '') && /doc\.md/.test(result.files || '') && result.boardItems >= 1 && result.sessions === 1 && result.welcome === 1 && /mcp_servers\.relay/.test(result.codex || '') && !result.error
+    /board\.png/.test(result.files || '') && /doc\.md/.test(result.files || '') && result.boardItems >= 1 && result.sessions === 1 && result.review === 'review' && result.welcome === 1 && /mcp_servers\.relay/.test(result.codex || '') && !result.error
   console.log(errors.length ? errors.join('\n') : 'NO ERRORS'); console.log(ok ? 'DESKTOP PASS' : 'DESKTOP FAIL')
   console.log('tmp', tmp)
   process.exit(ok ? 0 : 1)

@@ -99,12 +99,14 @@ Never edit the candidate's files.
   const json = t => { try { return JSON.parse(t) } catch { return {} } }
   const keyFile = key => path.join(support, key.replace(/:/g, '-') + '.json')
 
+  // Saving and reading finish before the next request is looked at, as on the Mac. The review asks for an
+  // interview in the same breath as it's saved, and a save must survive quitting straight after.
   async function op(name, text = '') {
     switch (name) {
       case 'get': {
         if (!KEY.test(text)) return
         let got = ''
-        try { got = await fsp.readFile(keyFile(text), 'utf8') } catch { }
+        try { got = fs.readFileSync(keyFile(text), 'utf8') } catch { }
         if (text === 'data') lastData = got
         return emit('got', text + '\n' + got)
       }
@@ -114,8 +116,8 @@ Never edit the candidate's files.
         if (!KEY.test(key)) return
         if (key === 'data') lastData = body
         try {
-          if (body === 'null') await fsp.rm(keyFile(key), { force: true })
-          else { const f = keyFile(key); await fsp.writeFile(f + '.tmp', body); await fsp.rename(f + '.tmp', f) }
+          if (body === 'null') fs.rmSync(keyFile(key), { force: true })
+          else { const f = keyFile(key); fs.writeFileSync(f + '.tmp', body); fs.renameSync(f + '.tmp', f) }
         } catch (e) { emit('error', e.message) }
         return
       }
