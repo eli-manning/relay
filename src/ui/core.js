@@ -84,12 +84,21 @@ export const data = {
   asks: [],          // questions to ask interviewers
   settings: { provider: 'chat', person: 'owen', voicePairs: {}, coach: true, captions: true, sounds: true, theme: 'system', prepDays: true },
 }
+/** Relay used to offer made-up jobs and interviews to look around with. They're gone, so take out any that are still there. */
+function dropSamples() {
+  const mine = x => x.sample !== true, old = data.sessions.filter(x => !mine(x))
+  if (!old.length && data.positions.every(mine)) return
+  for (const x of old) store.put('session:' + x.id, null)
+  data.sessions = data.sessions.filter(mine); data.positions = data.positions.filter(mine)
+  saveData()
+}
 export async function loadData() {
   data.positions = []
   const saved = await store.get('data', {})
   for (const k of Object.keys(data)) if (saved[k] != null) data[k] = Array.isArray(data[k]) ? saved[k] : (typeof data[k] === 'object' ? { ...data[k], ...saved[k] } : saved[k])
   data.settings.person = personId(data.settings.person)
   data.positions.forEach(fixLocations)
+  dropSamples()
   return data
 }
 let saveTimer

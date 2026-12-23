@@ -39,9 +39,17 @@ const many = [job('a', 'Acme', 'interviewing', ['Pittsburgh'], { nextDate: iso(3
     })(),
     (async () => {
       const p = await open([]); check('brand new', /Get good/.test(await h1(p))); check('no company is assumed', !/Palantir/.test(await p.innerText('body')))
-      await p.click('text=Look around with sample data'); await p.waitForTimeout(700); check('samples fill Home', await p.locator('.dock').count() === 1)
-      await p.click('[data-go=settings]'); await p.click('text=Remove samples'); await p.click('[data-go=positions]'); check('samples gone', /Add the one you want most/.test(await p.innerText('#view')))
+      for (const g of ['home', 'positions', 'settings']) { await p.click(`[data-go=${g}]`); await p.waitForTimeout(200); check(`no made-up data on offer in ${g}`, !/sample/i.test(await p.innerText('#view'))) }
+      await p.click('[data-go=home]'); await p.click('text=Add a job you’re applying to'); await p.waitForTimeout(300); check('a new person can add their first job from Home', await p.locator('dialog[open]').count() === 1); await p.keyboard.press('Escape')
       await p.click('[data-go=settings]'); await p.click('.set [data-value=dark]'); check('dark', await p.evaluate(() => document.documentElement.dataset.theme) === 'dark'); await p.waitForTimeout(300); await p.reload(); await p.waitForTimeout(300); check('dark is remembered', await p.evaluate(() => document.documentElement.dataset.theme) === 'dark')
+    })(),
+    (async () => {
+      // Someone who turned the old samples on: they go, and everything of their own stays.
+      const mine = { id: 'mine1', track: 'behavioral', title: 'My own practice', date: Date.now() - 1e6, seconds: 300, positionId: 'sample-x' }
+      const p = await open([{ ...many[0] }, { ...many[1], id: 'sample-x', sample: true, company: 'Madeup' }]); await p.evaluate(m => { const d = JSON.parse(localStorage.getItem('relay:data')); d.sessions = [m, { ...m, id: 'sample-s0', sample: true, title: 'Made up practice' }]; localStorage.setItem('relay:data', JSON.stringify(d)); localStorage.setItem('relay:session:sample-s0', '{"id":"sample-s0"}'); localStorage.setItem('relay:session:mine1', '{"id":"mine1"}') }, mine)
+      await p.reload(); await p.waitForTimeout(700); const left = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('relay:data')); return { jobs: d.positions.map(x => x.company), done: d.sessions.map(x => x.id), files: Object.keys(localStorage).filter(k => k.startsWith('relay:session:')) .filter(k => localStorage.getItem(k) !== 'null') } })
+      check('old samples are cleared', left.jobs.length === 1 && left.jobs[0] === many[0].company && !left.files.includes('relay:session:sample-s0')); check('and their own practice stays', left.done.join() === 'mine1' && left.files.includes('relay:session:mine1'))
+      await p.click('[data-go=history]'); await p.waitForTimeout(300); check('it still shows in Progress', /My own practice/.test(await p.innerText('#view')))
     })(),
     (async () => {
       // Any job can be prepared for and practiced, not only the one that is soonest.

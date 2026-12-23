@@ -7,7 +7,6 @@ import { normalizeStage } from './stages.js'
 import { PLAIN } from './tracks.js'
 import { cap, daysAgo, daysTo, fmt, inDays } from './dates.js'
 import { positionOf, showCalendar } from './positions.js'
-import { addSamples } from './settings.js'
 
 let focus = null                       // the job picked on the globe; kept while Relay is open. Prepare opens on it too
 const start = (label, to) => h('div.acts', h('button.primary.big', { 'data-enter': '', onclick: () => go('new', to) }, label, kbd('⏎')))
@@ -19,7 +18,7 @@ function words(p) {
     const n = data.positions.filter(x => normalizeStage(x.stage) === 'applied').length
     if (n) return [h('h1', 'Be ready when they call'), h('p', `You’ve applied to ${many(n, 'job')}. Most start with a recruiter call, so start there.`), start('Practice a recruiter call', { track: 'screen' })]
     if (data.sessions.length) { const low = skills()[0]; return [h('h1', low ? `Work on ${lower(low.name)}` : 'Keep your answers warm'), h('p', low ? `It’s your lowest score so far, ${low.avg.toFixed(1)} out of 4 in ${lower(PLAIN[low.track][0])}.` : 'A short practice every couple of days is enough.'), start(low ? 'Practice it' : 'Practice your opener', { track: low?.track || 'pitch' }), h('p.note', link('Add a job you’re applying to', () => go('positions', 'add')))] }
-    return [h('h1', 'Get good at interviews'), h('p', 'Practice out loud with someone who talks back.'), start('Try a short warm-up', { track: 'pitch' }), h('p.note', link('Look around with sample data', () => { addSamples(); go('home') }))]
+    return [h('h1', 'Get good at interviews'), h('p', 'Practice out loud with someone who talks back.'), start('Try a short warm-up', { track: 'pitch' }), h('p.note', link('Add a job you’re applying to', () => go('positions', 'add')))]
   }
   const st = normalizeStage(p.stage), { i, r, all } = nextRound(p), n = daysTo(p.nextDate), to = practiceFor(p)
   const top = h('button.where', { onclick: () => go('job', p.id), title: 'Open this job' }, jobLogo(p, 'm'), h('span', h('b', p.company), h('small', p.role)))

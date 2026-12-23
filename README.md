@@ -78,8 +78,6 @@ relay help
    - **Accessibility** (Mac), to press Send and Voice in the voice app for you
 3. Talk. When you end the interview, grade it with your own AI in one click, or copy and paste.
 
-To look around first, turn on sample data in **Settings**. You can remove it in one click.
-
 The interviewer can read your code and draw on the whiteboard when the voice app can open files on your computer, such as Claude with file access. Otherwise, paste your code into the chat.
 
 ## What's in it

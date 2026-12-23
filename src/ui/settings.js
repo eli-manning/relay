@@ -1,4 +1,4 @@
-// Settings, saved as they change. Also the sample data that shows Relay full.
+// Settings, saved as they change.
 import { h, data, saveData, store, mac, isNative, isMac, os, copyText, toast, toggle, segmented, applyTheme, bus } from './core.js'
 import { icon } from './icons.js'
 import { voices, voiceFor } from '../people.js'
@@ -7,8 +7,6 @@ import { providers } from './room.js'
 import { padDialog } from './pad-dialog.js'
 import { connectAI } from './connect.js'
 import { updateRow } from './updates.js'
-import { fixLocations } from './locations.js'
-import { sampleData } from './sample.js'
 import { view, pageHead, line, labeled, select, input, area, personPlate } from './shell.js'
 
 export function settings() {
@@ -30,27 +28,5 @@ export function settings() {
     set('Updates', updateRow()),
     set('Privacy', h('p', 'Relay has no server. ' + where), h('p', 'Nothing leaves this computer unless you paste it into your AI app, share a session folder with it, or have it grade an interview. During an interview, the voice app hears you as it does in its own voice mode. To show a company’s logo and place it on the globe, Relay looks up the company’s website and Wikidata. To update itself, it asks GitHub for the latest version.'),
       h('div.line', h('span', 'Your jobs, stories and scores', h('small', 'As one file')), h('button', { onclick: () => { const blob = JSON.stringify(data, null, 1); if (isNative) mac('save', { name: 'Relay data.json', text: blob }); else copyText(blob).then(() => toast('Copied')) } }, 'Export'))),
-    set('Walkthrough', h('div.line', h('span', 'See how Relay works', h('small', 'A one-minute tour of each page.')), h('button', { onclick: () => bus.emit('tour') }, 'Show me around'))),
-    set('Sample data', sampleRow())))
-}
-
-/** Sample jobs and interviews, to see Relay full. They are marked, so removing them leaves your own alone. */
-const hasSamples = () => data.positions.some(p => p.sample) || data.sessions.some(x => x.sample)
-function sampleRow() {
-  const el = h('div.line'), draw = () => { const on = hasSamples(); el.replaceChildren(
-    h('span', on ? 'Sample jobs and interviews are showing' : 'Try Relay with sample data', h('small', on ? 'Eight jobs and nine graded interviews, mixed in with yours. Remove them whenever you like.' : 'Adds eight jobs across every stage and nine graded interviews. Your own data stays as it is.')),
-    h('button', { onclick: () => { on ? removeSamples() : addSamples(); draw() } }, on ? 'Remove samples' : 'Add samples')) }
-  draw(); return el
-}
-export function addSamples() {
-  const { positions, sessions, records } = sampleData()
-  data.positions.push(...positions.filter(p => !data.positions.some(x => x.id === p.id)).map(fixLocations))
-  data.sessions = [...data.sessions, ...sessions.filter(x => !data.sessions.some(y => y.id === x.id))].sort((a, b) => b.date - a.date)
-  for (const [id, rec] of Object.entries(records)) store.put('session:' + id, rec)
-  saveData(); toast('Sample data added')
-}
-function removeSamples() {
-  for (const x of data.sessions.filter(x => x.sample)) store.put('session:' + x.id, null)
-  data.positions = data.positions.filter(p => !p.sample); data.sessions = data.sessions.filter(x => !x.sample)
-  saveData(); toast('Sample data removed')
+    set('Walkthrough', h('div.line', h('span', 'See how Relay works', h('small', 'A one-minute tour of each page.')), h('button', { onclick: () => bus.emit('tour') }, 'Show me around')))))
 }

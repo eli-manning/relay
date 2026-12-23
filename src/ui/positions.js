@@ -11,7 +11,6 @@ import { view, go, jobLogo, pageHead, emptyState, roundBar, many, sectionHead, s
 import { booked, nextRound, practiceFor } from './next.js'
 import { locationsOf, locationText, parseLocations, setLocations } from './locations.js'
 import { cap, daysTo, fmt, inDays, isoDay } from './dates.js'
-import { addSamples } from './settings.js'
 
 const safeUrl = u => { try { const parsed = new URL(/^https?:/i.test(u) ? u : 'https://' + u); return /^https?:$/.test(parsed.protocol) && parsed.hostname.includes('.') ? parsed.href : '' } catch { return '' } }
 const openUrl = url => isNative ? mac('openUrl', url) : window.open(url, '_blank', 'noopener')
@@ -42,7 +41,7 @@ export function positionsPage(arg) {
   if (!all.length) {
     view().replaceChildren(pageHead('Jobs', 'Keep every application in one place.'),
       emptyState('Add the one you want most', 'Relay suggests the rounds that role usually has, so you know what to practice first. Move it along as things happen.',
-        h('button.primary.big', { onclick: () => editPosition(null, redraw) }, 'Add a job'), h('button', { onclick: copyAiPrompt }, 'Add it with your AI'), h('button.quiet', { onclick: () => { addSamples(); redraw() } }, 'Show sample data')))
+        h('button.primary.big', { onclick: () => editPosition(null, redraw) }, 'Add a job'), h('button', { onclick: copyAiPrompt }, 'Add it with your AI')))
   } else {
     const body = h('div.jobsbody'), search = h('input.search', { type: 'search', value: ui.q, placeholder: 'Search jobs', 'aria-label': 'Search jobs', oninput: e => { ui.q = e.target.value; board() } })
     const board = () => {
@@ -96,7 +95,7 @@ function deleteJob(p, redraw) {
 /** Everything about one job. Rounds, places and notes are edited where they are; the rest is under Edit details. */
 export function jobPage(id) {
   const p = positionOf(id), here = () => view().dataset.page, redraw = () => { if (here() === 'job') jobPage(id) }
-  if (!p) return view().replaceChildren(emptyState('That job isn’t here any more', 'It may have been deleted, or removed with the sample data.', h('button.primary', { onclick: () => go('positions') }, 'All jobs')))
+  if (!p) return view().replaceChildren(emptyState('That job isn’t here any more', 'It may have been deleted.', h('button.primary', { onclick: () => go('positions') }, 'All jobs')))
   const st = normalizeStage(p.stage), url = safeUrl(p.url), n = daysTo(p.nextDate), { i: at, r: up } = nextRound(p), rounds = p.rounds ||= [], touch = () => { p.updatedAt = Date.now(); saveData() }
   const desc = (p.job || '').trim(), long = desc.length > 700, body = h('p.say.jobdesc' + (long ? '.clamped' : ''), desc)
   const types = TRACKS.map(t => [t.id, PLAIN[t.id][0]])
