@@ -1011,7 +1011,7 @@ function commandAdded() {
 var package_default = {
   name: "relay",
   productName: "Relay",
-  version: "1.4.2",
+  version: "1.4.3",
   private: true,
   description: "Mock interviews with a lifelike interviewer, live coaching, a shared whiteboard and graded reviews.",
   author: "Eli Manning",
