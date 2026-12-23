@@ -1,0 +1,69 @@
+# Runs the one-line installers on clean machines and opens what they installed.
+name: Install commands
+on:
+  workflow_dispatch:
+  push:
+    paths: ['install.sh', 'install.ps1', '.github/workflows/install.yml']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: RELAY_NO_OPEN=1 sh < install.sh
+      - name: It opens, and stays open
+        run: |
+          xattr /Applications/Relay.app; ! xattr /Applications/Relay.app | grep -q quarantine
+          open /Applications/Relay.app; sleep 12; pgrep -fl '^/Applications/Relay.app/Contents/MacOS/Relay$'
+      - name: It won't replace an open copy
+        run: if sh < install.sh; then exit 1; else echo refused; fi
+      - name: Updating a closed copy
+        run: pkill -f '^/Applications/Relay.app/Contents/MacOS/'; sleep 3; RELAY_NO_OPEN=1 sh < install.sh
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq
+      - run: sh < install.sh
+      - name: It opens, and stays open
+        run: |
+          sudo apt-get install -y -qq xvfb >/dev/null; (xvfb-run -a relay-interview >/tmp/log 2>&1 &); sleep 12
+          pgrep -fa /opt/Relay/relay-interview | head -2 || { cat /tmp/log; exit 1; }
+  fedora:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh < install.sh
+      - name: The app and its menu entry are there
+        run: cat ~/.local/share/applications/relay-interview.desktop; cd /tmp && "$HOME/.local/bin/Relay.AppImage" --appimage-extract relay-interview.desktop && ls squashfs-root
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (Windows PowerShell)
+        if: matrix.shell == 'powershell'
+        shell: powershell
+        run: Get-Content install.ps1 -Raw | iex
+      - name: Install (PowerShell 7)
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
+        run: Get-Content install.ps1 -Raw | iex
+      - name: It opened, and stays open
+        shell: pwsh
+        run: |
+          Start-Sleep 12; $p = Get-Process Relay; $p | Select-Object -First 1 Path
+          try { Get-Content install.ps1 -Raw | iex; exit 1 } catch { "refused: $_" }
